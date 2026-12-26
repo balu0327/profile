@@ -476,6 +476,50 @@ html.scrolled .dock { transform: translate(-50%, 0); opacity: 1; }
   .outro { padding-bottom: 90px; }
   .pill { padding: 13px 18px; font-size: 0.84rem; }
 }
+
+/* ---------- elevated finish ---------- */
+/* film grain over everything, very faint, so flat blacks get some texture */
+body::after { content: ""; position: fixed; inset: 0; z-index: 65; pointer-events: none; opacity: 0.045; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* hero: one clear hierarchy (name, role, a sentence, facts, contacts, sections) */
+.wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-bottom: 96px; }
+.id { max-width: 760px; gap: 28px; }
+.lede { margin: 22px 0 0; max-width: 36ch; font-size: clamp(1.08rem, 1.55vw, 1.38rem); line-height: 1.5; color: #d5e0d1; }
+.lede b { color: #fff; font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0; }
+.meta div { display: grid; gap: 4px; padding-left: 14px; border-left: 1px solid rgba(93, 214, 44, 0.45); }
+.meta dt { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.meta dd { margin: 0; font-size: 0.95rem; font-weight: 500; color: #eef4ec; font-variant-numeric: tabular-nums; }
+.pxbtns { display: flex; flex-wrap: wrap; gap: 10px; width: auto; }
+.pxbtns .mailbtn { flex-direction: row; justify-self: auto; min-height: 0; gap: 10px; padding: 9px 18px 9px 12px; border-radius: 999px; }
+.pxbtns .mailbtn span { font-family: var(--body); font-size: 0.88rem; font-weight: 500; letter-spacing: 0.01em; }
+.pxbtns .mailbtn svg { width: 22px; }
+.pxbtns .mailbtn:not(.inbtn):not(.ghbtn) svg { width: 30px; }
+@media (min-width: 1100px) { .navbtns { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.nc-title { font-family: "Unbounded", var(--body); font-weight: 500; font-size: 0.98rem; letter-spacing: -0.01em; }
+
+/* cards: a soft green light follows the cursor across them */
+.glass { position: relative; transition: border-color .35s, box-shadow .35s, opacity .7s ease, transform .7s cubic-bezier(.2,.8,.2,1); }
+.glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .4s;
+  background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 50%), rgba(93, 214, 44, 0.12), transparent 60%); }
+.glass:hover::after { opacity: 1; }
+.glass:hover { border-color: rgba(93, 214, 44, 0.42); }
+
+/* experience: the company and dates on the left, the work on the right */
+.xp h3 { font-family: "Unbounded", var(--body); font-weight: 600; font-size: 1.3rem; letter-spacing: -0.02em; }
+@media (min-width: 860px) {
+  .xp { display: grid; grid-template-columns: 250px minmax(0, 1fr); column-gap: 44px; align-items: start; padding: 30px 34px; }
+  .xp-head { grid-column: 1; grid-row: 1; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px; }
+  .xp .title { grid-column: 1; grid-row: 2; margin: 10px 0 0; color: var(--muted); line-height: 1.5; }
+  .xp ul { grid-column: 2; grid-row: 1 / span 2; }
+}
+.proj h3 { font-family: "Unbounded", var(--body); font-weight: 600; font-size: 1.3rem; letter-spacing: -0.02em; }
+
+@media (max-width: 600px) {
+  .wrap { gap: 28px; }
+  .meta { gap: 12px 22px; }
+  .pxbtns .mailbtn { padding: 8px 14px 8px 10px; }
+}
 </style>
 
 <div id="loader" role="status" aria-live="polite" aria-label="Loading">
@@ -520,13 +564,14 @@ html.scrolled .dock { transform: translate(-50%, 0); opacity: 1; }
     <p class="greet">Hi, I'm</p>
     <h1 class="name"><span>Balasubramanya</span></h1>
     <p class="role"><b>Software Developer</b><span>Full-Stack</span><span>Cloud</span><span>AI Applications</span></p>
+    <p class="lede">I build full-stack web apps, cloud backends and <b>AI-powered products</b>, from the database to the last pixel.</p>
   </header>
   <aside class="id">
-    <div class="coords" aria-label="Location">
-      <span>BENGALURU, KARNATAKA 560056</span>
-      <span>12.97° N · 77.59° E</span>
-      <span>LOCAL TIME <b data-clock>--:--</b></span>
-    </div>
+    <dl class="meta" aria-label="Location">
+      <div><dt>Based in</dt><dd>Bengaluru, India</dd></div>
+      <div><dt>Coordinates</dt><dd>12.97° N · 77.59° E</dd></div>
+      <div><dt>Local time</dt><dd data-clock>--:--</dd></div>
+    </dl>
     <div class="pxbtns">
       <a class="mailbtn" href="mailto:b2355973@gmail.com" aria-label="Send me an email">
         <svg id="mailbox" viewBox="0 0 24 17" shape-rendering="crispEdges" aria-hidden="true"></svg>
@@ -1430,9 +1475,10 @@ html.scrolled .dock { transform: translate(-50%, 0); opacity: 1; }
     // lightbox
     var lb = document.getElementById("lightbox"), lbImg = lb.querySelector("img");
     document.querySelectorAll(".shot img").forEach(function (img) {
-      img.addEventListener("click", function () { lbImg.src = img.src; lbImg.alt = img.alt; lb.showModal(); });
+      img.addEventListener("click", function () { lbImg.src = img.src; lbImg.alt = img.alt; lb.showModal(); if (window.__lenis) window.__lenis.stop(); });
     });
     lb.addEventListener("click", function () { lb.close(); });
+    lb.addEventListener("close", function () { if (window.__lenis) window.__lenis.start(); });
   })();
 </script>
 <script>
@@ -1458,7 +1504,24 @@ html.scrolled .dock { transform: translate(-50%, 0); opacity: 1; }
   (function () {
     var root = document.documentElement, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     var fine = matchMedia("(pointer: fine)").matches;
-    function go(id) { var el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" }); }
+    function go(id) {
+      var el = id === "top" ? document.body : document.getElementById(id); if (!el) return;
+      if (window.__lenis) window.__lenis.scrollTo(id === "top" ? 0 : el, { duration: 1.5 });
+      else el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    }
+    // in-page links glide too
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return;
+      var id = a.getAttribute("href").slice(1); if (!id || !(id === "top" || document.getElementById(id))) return;
+      e.preventDefault(); go(id);
+    });
+    // cards glow where the cursor is
+    if (fine) document.querySelectorAll(".glass").forEach(function (g) {
+      g.addEventListener("pointermove", function (e) {
+        var r = g.getBoundingClientRect();
+        g.style.setProperty("--mx", (e.clientX - r.left).toFixed(0) + "px"); g.style.setProperty("--my", (e.clientY - r.top).toFixed(0) + "px");
+      });
+    });
     var cards = [].slice.call(document.querySelectorAll(".navcard[data-go]"));
     function open(c) {
       if (c.classList.contains("opening")) return;
@@ -1951,6 +2014,11 @@ html.scrolled .dock { transform: translate(-50%, 0); opacity: 1; }
       gsap.from(".outro-links > *, .outro-bar", { y: 26, opacity: 0, duration: 0.7, ease: "power3.out", stagger: 0.08,
         scrollTrigger: { trigger: ".outro-links", start: "top 92%" } });
       gsap.to(".scrollcue", { opacity: 0, y: 20, ease: "none", scrollTrigger: { start: 0, end: 220, scrub: true } });
+
+      // 2b. Project screenshots sit a little deeper than the page and drift as it scrolls
+      gsap.utils.toArray("#projects .shot img").forEach(function (img) {
+        gsap.fromTo(img, { yPercent: -6 }, { yPercent: 6, ease: "none", scrollTrigger: { trigger: img.closest(".shot"), start: "top bottom", end: "bottom top", scrub: true } });
+      });
 
       // 3. Marquee: drifts on its own and races, in the scroll's direction, while you scroll
       var mq = document.querySelector(".mq-track"), mx = 0, dir = -1, boost = 0;
