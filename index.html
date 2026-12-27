@@ -1939,9 +1939,9 @@ a, button { cursor: pointer; }
     var T = 1.1, DUTY = 0.62, STR = 58, V = STR / (DUTY * T);
     var LEGS = [   // socket at rest, bone lengths, widths at hip/knee/hock/heel/toe, phase, paw lift
       { sock: [202, 114], rx: 202, l1: 38, l2: 36, w: [34, 19, 12, 10, 9], off: 0, hind: 1, near: 1, lift: 10 },
-      { sock: [88, 120], rx: 89, l1: 34, l2: 42, w: [32, 18, 14, 13, 11], off: 0.25, hind: 0, near: 1, lift: 12 },
+      { sock: [88, 120], rx: 89, l1: 34, l2: 46, w: [32, 18, 14, 13, 11], off: 0.25, hind: 0, near: 1, lift: 12 },
       { sock: [210, 112], rx: 213, l1: 38, l2: 36, w: [28, 16, 11, 9, 8], off: 0.5, hind: 1, near: 0, lift: 10 },
-      { sock: [97, 118], rx: 101, l1: 34, l2: 42, w: [26, 15, 12, 11, 10], off: 0.75, hind: 0, near: 0, lift: 12 }
+      { sock: [97, 118], rx: 101, l1: 34, l2: 48, w: [26, 15, 12, 11, 10], off: 0.75, hind: 0, near: 0, lift: 12 }
     ];
     var legB = LEGS.map(function (L) { return [bone(L.w[0] / 2 + 2), bone(L.w[1] / 2 + 2), bone(L.w[2] / 2 + 2), bone(L.w[3] / 2 + 2)]; });
     var legJ = [[], [], [], []];
@@ -2013,7 +2013,7 @@ a, button { cursor: pointer; }
           var fa = -1.15 * fo, cf = Math.cos(fa), sf = Math.sin(fa);                                 // the paw folds back at the wrist as it lifts
           var v1x = -2 * cf - 8 * sf, v1y = -2 * sf + 8 * cf, v2x = -4.5 * cf - 1.5 * sf, v2y = -4.5 * sf + 1.5 * cf;
           var low = Math.max(v1y, v1y + v2y);
-          var e2 = two(hx, hy, px + 2 - 4 * fo, py - low - 1, L.l1, L.l2, 0);
+          var e2 = two(hx, hy, px + 2 - 4 * fo, py - low + 2, L.l1, L.l2, 0);   // toes rest on the floor
           var pcx = e2[2] + v1x, pcy = e2[3] + v1y;
           J = [hx, hy, e2[0], e2[1], e2[2], e2[3], pcx, pcy, pcx + v2x, Math.min(GY - 1, pcy + v2y)];
         }
@@ -2218,14 +2218,20 @@ a, button { cursor: pointer; }
     // ---------- behaviour ----------
     var walk = window.__catWalk = { x: 0, face: 1, mode: "stand", until: 0, goal: 0, spd: 0, amp: 0, phase: 0, sit: 0, sitTo: 0, sat: true, look: 0, lookAt: 0, hd: 0, stance: [1, 1, 1, 1], exit: false, reach: 0, adv: 0 };
     var stopA = 0.6, stopB = 0.82, darkX = 0, lastNow = 0;
-    function halfW() { return CW * catPos.sc / 2 / W; }
+    var catSpan = CW;
+    function halfW() { return catSpan * catPos.sc / 2 / W; }
     function placeCat() {
       var mobile = W < 700, footY = mobile ? H * 0.91 : H * 0.84;
       catPos.z = CAM * F / Math.max(20, footY - HOR);
-      catPos.sc = mobile ? Math.min(W * 1.0 / CW, H * 0.42 / TOP) : Math.min(H * 0.44 / TOP, W * 0.42 / CW);
-      stopA = mobile ? 0.45 : 0.62; stopB = mobile ? 0.55 : 0.82; darkX = mobile ? 0 : 0.44;       // on wide screens it fades into the dark before the text
-      if (!walk.x) { walk.x = (stopA + stopB) / 2 + 0.04; walk.until = performance.now() + 4500; }
+      if (mobile) { cat = []; catFar = 0; catBox.a = 0; return; }                                      // the cat is a desktop-only scene
       buildCat(mobile); catT0 = performance.now(); catLanded = false;
+      var x0 = 1e9, x1 = -1e9; cat.forEach(function (c) { if (c.hx < x0) x0 = c.hx; if (c.hx > x1) x1 = c.hx; });
+      CX = (x0 + x1) / 2; var span = catSpan = x1 - x0 + 24;                                                   // turns about its true middle; room for the tail's swing
+      catPos.sc = mobile ? Math.min((W - 40) / span, H * 0.42 / TOP) : Math.min(H * 0.44 / TOP, W * 0.42 / CW);   // the whole cat fits, with margins
+      stopA = mobile ? 0.45 : 0.62; stopB = mobile ? 0.55 : 0.82; darkX = mobile ? 0 : 0.44;       // on wide screens it fades into the dark before the text
+      var par = 0.4 * F / catPos.z, room = 1 - halfW() - (32 + par) / W;                             // never stops with any part off screen, even with the view leaning
+      if (!mobile) { stopB = Math.min(stopB, room); stopA = Math.min(stopA, stopB - 0.06); }
+      if (!walk.x) { walk.x = (stopA + stopB) / 2 + 0.04; walk.until = performance.now() + 4500; }
     }
     function stepWalk(now, dt) {
       var w = walk, hw = halfW();
@@ -2286,12 +2292,13 @@ a, button { cursor: pointer; }
     }
     var catBox = { x: 0, y: 0, rx: 1, ry: 1, a: 0 };
     function drawCat(now, t, camX, hor) {
+      if (W < 700 || !cat.length) return;
       textRects(now);
       var dt = Math.max(0, Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0)); lastNow = now;
       stepWalk(now, dt);
       var CA = window.__catAlpha == null ? 1 : window.__catAlpha; if (CA < 0.01) return;
       catPos.wx = (walk.x * W - W / 2) * catPos.z / F;
-      var sc = catPos.sc, fv = walk.face, ox = W / 2 + (catPos.wx - camX) * F / catPos.z, oy = hor + CAM * F / catPos.z;
+      var sc = catPos.sc, fv = walk.face, ox = W / 2 + (catPos.wx - camX * 0.5) * F / catPos.z, oy = hor + CAM * F / catPos.z;
       if (ox + CW * sc < -40 || ox - CW * sc > W + 40) return;
       catBox.a = 0;
       if (darkX) { CA *= Math.max(0, Math.min(1, (walk.x - darkX) / 0.1)); if (CA < 0.01) return; }
@@ -2373,7 +2380,7 @@ a, button { cursor: pointer; }
         }
         c.x = sx + c.ox; c.y = sy + c.oy;
         var drift = Math.min(1, Math.hypot(c.ox, c.oy) / 40);
-        var a = c.k === 3 ? (blink ? 0 : 1) : Math.min(1, c.b * (0.92 + 0.08 * Math.sin(t * 2.2 + c.tw)) + drift * 0.3);
+        var a = c.k === 3 ? (blink ? 0 : 1) : Math.min(1, c.b * (0.97 + 0.03 * Math.sin(t * 1.2 + c.tw)) + drift * 0.3);
         var rd = Math.max(1, sc * (c.k === 3 ? 1.3 : 0.8)) * (0.85 + c.b * 0.6);
         var tk = behindText(c.x, c.y); a *= tk;
         ctx.globalAlpha = Math.min(1, a * 1.25 + 0.08 * tk) * CA;
