@@ -1938,18 +1938,18 @@ a, button { cursor: pointer; }
     // gait: lateral-sequence walk; each paw is down 62% of the stride
     var T = 1.1, DUTY = 0.62, STR = 58, V = STR / (DUTY * T);
     var LEGS = [   // socket at rest, bone lengths, widths at hip/knee/hock/heel/toe, phase, paw lift
-      { sock: [202, 114], rx: 202, l1: 38, l2: 36, w: [36, 20, 12, 11, 11], off: 0, hind: 1, near: 1, lift: 10 },
-      { sock: [88, 120], rx: 89, l1: 34, l2: 42, w: [32, 19, 15, 14, 12], off: 0.25, hind: 0, near: 1, lift: 12 },
-      { sock: [207.9, 112], rx: 207.9, l1: 38, l2: 36, w: [30, 17, 11, 10, 9], off: 0.5, hind: 1, near: 0, lift: 10 },
-      { sock: [95, 118], rx: 96, l1: 34, l2: 42, w: [26, 16, 13, 12, 10], off: 0.75, hind: 0, near: 0, lift: 12 }
+      { sock: [202, 114], rx: 202, l1: 38, l2: 36, w: [34, 19, 12, 10, 9], off: 0, hind: 1, near: 1, lift: 10 },
+      { sock: [88, 120], rx: 89, l1: 34, l2: 42, w: [32, 18, 14, 13, 11], off: 0.25, hind: 0, near: 1, lift: 12 },
+      { sock: [210, 112], rx: 213, l1: 38, l2: 36, w: [28, 16, 11, 9, 8], off: 0.5, hind: 1, near: 0, lift: 10 },
+      { sock: [97, 118], rx: 101, l1: 34, l2: 42, w: [26, 15, 12, 11, 10], off: 0.75, hind: 0, near: 0, lift: 12 }
     ];
     var legB = LEGS.map(function (L) { return [bone(L.w[0] / 2 + 2), bone(L.w[1] / 2 + 2), bone(L.w[2] / 2 + 2), bone(L.w[3] / 2 + 2)]; });
     var legJ = [[], [], [], []];
-    var TN = 10, TL = 8.6, TW = [17, 16, 15.5, 15, 14.5, 14, 13.5, 13, 12, 11];
+    var TN = 10, TL = 7.6, TW = [17, 16, 15.5, 15, 14.5, 14, 13.5, 13, 12, 11];
     var tailB = []; for (var ti = 0; ti < TN; ti++) tailB.push(bone(TW[ti] / 2 + 2));
     var tailJ = [], ta = [], tv = [], flickAt = 0;
     // tail shapes, each bone relative to the one before: a question mark when up, wrapped round the paws when sitting
-    var TAIL_UP = [-0.86, -0.09, -0.09, -0.08, -0.07, -0.06, -0.16, -0.26, -0.3, -0.28];   // leans back from the rump, curves up, tip hooks forward
+    var TAIL_UP = [-0.45, -0.16, -0.12, -0.1, -0.08, -0.06, -0.14, -0.22, -0.26, -0.24];   // leans back from the rump, curves up, tip hooks forward
     var TAIL_SIT = [1.27, 0.45, 0.45, 0.45, 0.42, 0.02, 0.0, 0.0, -0.18, -0.24];
 
     var SIT = { px: 195.2, py: 166, aL: aL0 + 0.68, fT: 0.05, pel: -0.3, nb: -0.18, hd: 0.04 };   // upright and compact
@@ -2005,13 +2005,13 @@ a, button { cursor: pointer; }
         var ln = lift / L.lift, px = L.rx + f.x, py = GY - 3 - lift, J;
         var fo = f.fold || 0, fu = f.u || 0;
         if (L.hind) {                                                                                // hip, stifle (forward), hock (back), heel, toes
-          var hdx = 8 - 14 * f.lift * Math.sin(Math.PI * fu) * (1 - fu) * 1.6 * (f.sw ? 1 : 0);   // the hock leads early in the swing, the paw reaches ahead late
-          var k = two(hx, hy, px + hdx, py - 24 + 2 * ln, L.l1, L.l2, 1);
+          var hdx = 6 - 14 * f.lift * Math.sin(Math.PI * fu) * (1 - fu) * (f.sw ? 1 : 0);   // the hock leads early in the swing, the paw reaches ahead late
+          var k = two(hx, hy, px + hdx, py - 26 + 2 * ln, L.l1, L.l2, 1);
           var ta2 = -1.0 * fo, ca = Math.cos(ta2), sa = Math.sin(ta2);                              // toes hang loose while the paw is in the air
-          J = [hx, hy, k[0], k[1], k[2], k[3], px, py, px + (-9 * ca - 1 * sa), Math.min(GY - 1, py + (-9 * sa + 1 * ca))];
+          J = [hx, hy, k[0], k[1], k[2], k[3], px, py - 1, px + (-5.5 * ca - 1.5 * sa), Math.min(GY - 1, py + (-5.5 * sa + 1.5 * ca))];   // the foot is short: toes, not a flat slab
         } else {                                                                                     // shoulder, elbow (back), wrist, paw pad, toes
           var fa = -1.15 * fo, cf = Math.cos(fa), sf = Math.sin(fa);                                 // the paw folds back at the wrist as it lifts
-          var v1x = -3 * cf - 8 * sf, v1y = -3 * sf + 8 * cf, v2x = -6 * cf - 2 * sf, v2y = -6 * sf + 2 * cf;
+          var v1x = -2 * cf - 8 * sf, v1y = -2 * sf + 8 * cf, v2x = -4.5 * cf - 1.5 * sf, v2y = -4.5 * sf + 1.5 * cf;
           var low = Math.max(v1y, v1y + v2y);
           var e2 = two(hx, hy, px + 2 - 4 * fo, py - low - 1, L.l1, L.l2, 0);
           var pcx = e2[2] + v1x, pcy = e2[3] + v1y;
@@ -2104,7 +2104,11 @@ a, button { cursor: pointer; }
       var hit = document.createElement("canvas").getContext("2d");
       hit.lineWidth = 6;
       function inside(paths, x, y) { for (var i = 0; i < paths.length; i++) if (hit.isPointInPath(paths[i], x, y) || hit.isPointInStroke(paths[i], x, y)) return true; return false; }   // edge dots count as inside
-      function legWeight(L, y) { return Math.max(0, Math.min(1, (y - L.sock[1]) / ((L.hind ? 154 : 161) - L.sock[1]))); }
+      var bottom = []; for (var bx2 = 0; bx2 <= CW; bx2++) { bottom[bx2] = 0; for (var by2 = GY; by2 > 60; by2--) if (hit.isPointInPath(bodyShape, bx2, by2)) { bottom[bx2] = by2; break; } }
+      function legWeight(L, y, x) {                                                                  // reaches full weight exactly at the belly line, where the leg's own dots begin
+        var bt = bottom[Math.max(0, Math.min(CW, Math.round(x)))] || (L.hind ? 154 : 161);
+        return Math.max(0, Math.min(1, (y - L.sock[1]) / Math.max(8, bt - L.sock[1])));
+      }
       function bind(c, set) {                                                                        // nearest one or two bones; blended across joints
         var iH = BN.indexOf(bH), iN = BN.indexOf(bN);
         if (c.k === 3 || c.k === 1 || inside(headShapes, c.hx, c.hy)) { c.b1 = c.b2 = iH; c.w = 1; return; }
@@ -2119,7 +2123,7 @@ a, button { cursor: pointer; }
           }
           for (var l = 0; l < 2; l++) {                                                              // the thigh and shoulder muscle: follows the leg more the lower it is
             var L = LEGS[l], core = L.hind && c.hx < L.sock[0] ? 0.95 : 0.55, hz = 1 - Math.max(0, Math.abs(c.hx - L.sock[0]) - L.w[0] * core) / (L.w[0] * 0.6);   // full weight over the leg's width, fading beyond it
-            var wt = legWeight(L, c.hy) * Math.max(0, Math.min(1, hz));
+            var wt = legWeight(L, c.hy, c.hx) * Math.max(0, Math.min(1, hz));
             if (wt > 0) {                                                                            // blended across the elbow or knee exactly as the leg below it is
               var la = legB[l][0], lb = legB[l][1], da = segD(la, c.hx, c.hy), db = segD(lb, c.hx, c.hy);
               if (db < da) { var tb = la; la = lb; lb = tb; var td = da; da = db; db = td; }
@@ -2142,6 +2146,7 @@ a, button { cursor: pointer; }
         if (set.length < 2) { i2 = i1; }
         var lb = set[i1], chain = null; for (var l3 = 0; l3 < 4; l3++) if (legB[l3].indexOf(lb) >= 0) chain = legB[l3];
         if (chain) {                                                                                 // a leg blends only with the next bone along it, by distance from that joint
+          var rd = 1e9; chain.forEach(function (cb) { var dd3 = segD(cb, c.hx, c.hy) * cb.r; if (dd3 < rd) { rd = dd3; lb = cb; } });   // nearest along the leg by true distance
           var k3 = chain.indexOf(lb), cx3 = Math.cos(lb.a0), cy3 = Math.sin(lb.a0), u3 = ((c.hx - lb.s0x) * cx3 + (c.hy - lb.s0y) * cy3) / lb.len;
           var nb = u3 < 0.5 ? chain[k3 - 1] : chain[k3 + 1], dj3 = Math.max(0, u3 < 0.5 ? u3 : 1 - u3) * lb.len;
           c.b1 = BN.indexOf(lb); c.b2 = nb ? BN.indexOf(nb) : c.b1; c.w = nb ? 0.5 + 0.5 * Math.min(1, dj3 / 9) : 1; return;
@@ -2167,11 +2172,19 @@ a, button { cursor: pointer; }
       }
       function rim(i) { return Math.min(1, (1 - B[i + 3] / 255) * 2.3); }
       cat = [];
-      var N = mobile ? 2700 : 3400;
+      var N = mobile ? 2350 : 3000;
       var P = grid(M, 0, GY, N, function (x, y, i) { var e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)); return 0.35 + 0.5 * e * e + 0.2 * top; });
       for (var pi = 0; pi < P.length; pi += 2) {
         var x = P[pi], y = P[pi + 1], i = ((y * S | 0) * w + (x * S | 0)) * 4, e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)), low = Math.max(0, Math.min(1, (y - 140) / 22));
         add(x, y, Math.max(0.22, Math.min(1, 0.3 + 0.6 * e + 0.2 * top - 0.12 * low * (1 - e))), 0, nearSet);   // lit from above, rim-lit, the underside in shadow
+      }
+      var cell = {}, gap = mobile ? 1.8 : 1.6;                                                       // the outline: edge pixels thinned to an even spacing
+      for (var ey = 2; ey < h - 2; ey += 1) for (var ex = 2; ex < w - 2; ex += 1) {
+        var ei = (ey * w + ex) * 4; if (M[ei + 3] < 128) continue;
+        if (M[ei - 8 + 3] >= 128 && M[ei + 8 + 3] >= 128 && M[ei - w * 8 + 3] >= 128 && M[ei + w * 8 + 3] >= 128) continue;
+        var X = ex / S, Y = ey / S, gx = Math.floor(X / gap), gy = Math.floor(Y / gap), ok = true;
+        for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1 && ok; dx++) { var q = cell[(gx + dx) + "," + (gy + dy)]; if (q && Math.hypot(q[0] - X, q[1] - Y) < gap) ok = false; }
+        if (ok) { cell[gx + "," + gy] = [X, Y]; add(X, Y, 0.85, 0, nearSet); }
       }
       function curve(c, b, k) {                                                                      // evenly spaced dots along a quadratic curve
         var L = Math.hypot(c[2] - c[0], c[3] - c[1]) + Math.hypot(c[4] - c[2], c[5] - c[3]), n = Math.max(2, Math.round(L / 1.15));
