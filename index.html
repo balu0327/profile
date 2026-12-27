@@ -1938,10 +1938,10 @@ a, button { cursor: pointer; }
     // gait: lateral-sequence walk; each paw is down 62% of the stride
     var T = 1.1, DUTY = 0.62, STR = 58, V = STR / (DUTY * T);
     var LEGS = [   // socket at rest, bone lengths, widths at hip/knee/hock/heel/toe, phase, paw lift
-      { sock: [202, 114], rx: 202, l1: 38, l2: 36, w: [34, 19, 12, 10, 9], off: 0, hind: 1, near: 1, lift: 10 },
-      { sock: [88, 120], rx: 89, l1: 34, l2: 46, w: [32, 18, 14, 13, 11], off: 0.25, hind: 0, near: 1, lift: 12 },
-      { sock: [210, 112], rx: 213, l1: 38, l2: 36, w: [28, 16, 11, 9, 8], off: 0.5, hind: 1, near: 0, lift: 10 },
-      { sock: [97, 118], rx: 101, l1: 34, l2: 48, w: [26, 15, 12, 11, 10], off: 0.75, hind: 0, near: 0, lift: 12 }
+      { sock: [202, 114], rx: 202, l1: 38, l2: 36, w: [30, 16, 10.5, 9, 8], off: 0, hind: 1, near: 1, lift: 10 },
+      { sock: [88, 120], rx: 89, l1: 34, l2: 46, w: [27, 15, 12, 11, 10], off: 0.25, hind: 0, near: 1, lift: 12 },
+      { sock: [210, 112], rx: 213, l1: 38, l2: 36, w: [25, 14, 9.5, 8, 7], off: 0.5, hind: 1, near: 0, lift: 10 },
+      { sock: [97, 118], rx: 101, l1: 34, l2: 48, w: [23, 13, 10.5, 9.5, 9], off: 0.75, hind: 0, near: 0, lift: 12 }
     ];
     var legB = LEGS.map(function (L) { return [bone(L.w[0] / 2 + 2), bone(L.w[1] / 2 + 2), bone(L.w[2] / 2 + 2), bone(L.w[3] / 2 + 2)]; });
     var legJ = [[], [], [], []];
@@ -2149,7 +2149,7 @@ a, button { cursor: pointer; }
           var rd = 1e9; chain.forEach(function (cb) { var dd3 = segD(cb, c.hx, c.hy) * cb.r; if (dd3 < rd) { rd = dd3; lb = cb; } });   // nearest along the leg by true distance
           var k3 = chain.indexOf(lb), cx3 = Math.cos(lb.a0), cy3 = Math.sin(lb.a0), u3 = ((c.hx - lb.s0x) * cx3 + (c.hy - lb.s0y) * cy3) / lb.len;
           var nb = u3 < 0.5 ? chain[k3 - 1] : chain[k3 + 1], dj3 = Math.max(0, u3 < 0.5 ? u3 : 1 - u3) * lb.len;
-          c.b1 = BN.indexOf(lb); c.b2 = nb ? BN.indexOf(nb) : c.b1; c.w = nb ? 0.5 + 0.5 * Math.min(1, dj3 / 9) : 1; return;
+          c.b1 = BN.indexOf(lb); c.b2 = nb ? BN.indexOf(nb) : c.b1; c.w = nb ? Math.max(0.5, Math.min(1, 0.5 + (segD(nb, c.hx, c.hy) * nb.r - rd) / 12)) : 1; return;   // weight shifts smoothly across the joint
         }
         c.b1 = BN.indexOf(set[i1]); c.b2 = BN.indexOf(set[i2]); c.w = d2 - d1 < 0.6 ? 0.5 + 0.5 * (d2 - d1) / 0.6 : 1;
       }
@@ -2184,7 +2184,7 @@ a, button { cursor: pointer; }
         if (M[ei - 8 + 3] >= 128 && M[ei + 8 + 3] >= 128 && M[ei - w * 8 + 3] >= 128 && M[ei + w * 8 + 3] >= 128) continue;
         var X = ex / S, Y = ey / S, gx = Math.floor(X / gap), gy = Math.floor(Y / gap), ok = true;
         for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1 && ok; dx++) { var q = cell[(gx + dx) + "," + (gy + dy)]; if (q && Math.hypot(q[0] - X, q[1] - Y) < gap) ok = false; }
-        if (ok) { cell[gx + "," + gy] = [X, Y]; add(X + (Math.random() - 0.5) * 1.1, Y + (Math.random() - 0.5) * 1.1, 0.7, 0, nearSet); }   // a slightly soft, furry edge
+        if (ok) { cell[gx + "," + gy] = [X, Y]; add(X + (Math.random() - 0.5) * 1.1, Y + (Math.random() - 0.5) * 1.1, 0.55, 0, nearSet); }   // a slightly soft, furry edge
       }
       function curve(c, b, k) {                                                                      // evenly spaced dots along a quadratic curve
         var L = Math.hypot(c[2] - c[0], c[3] - c[1]) + Math.hypot(c[4] - c[2], c[5] - c[3]), n = Math.max(2, Math.round(L / 1.15));
@@ -2350,7 +2350,7 @@ a, button { cursor: pointer; }
       ctx.shadowColor = "rgba(0, 0, 0, 0.95)"; ctx.shadowBlur = Math.max(6, 12 * sc);                 // a soft dark halo keeps the outline clean against the floor
       ctx.save(); ctx.translate(0, (BF.hF + BF.hH) / 2); under(bL, [bodyShape]); ctx.restore(); under(bN, [neckShape]); under(bH, headShapes);
       tailFill(ctx, tailJ); ctx.shadowBlur = 0;
-      var gap = function (v) { return v + 4; };                                                      // each near leg edged in dark, so it reads in front of the far one
+      var gap = function (v) { return v + 2; };                                                      // each near leg edged in dark, so it reads in front of the far one
       strokeChain(ctx, legJ[0], LEGS[0].w.slice(1).map(gap)); strokeChain(ctx, legJ[1], LEGS[1].w.slice(1).map(gap));
       ctx.restore(); ctx.globalCompositeOperation = "lighter";
       dots(catFar, cat.length);
@@ -2380,9 +2380,9 @@ a, button { cursor: pointer; }
         c.x = sx + c.ox; c.y = sy + c.oy;
         var drift = Math.min(1, Math.hypot(c.ox, c.oy) / 40);
         var a = c.k === 3 ? (blink ? 0 : 0.6) : Math.min(1, c.b * (0.97 + 0.03 * Math.sin(t * 1.2 + c.tw)) + drift * 0.3);
-        var rd = Math.max(1, sc * (c.k === 3 ? 0.85 : 0.8)) * (0.85 + c.b * 0.6);
+        var rd = Math.max(0.8, sc * (c.k === 3 ? 0.65 : 0.6)) * (0.8 + c.b * 0.4);   // fine particles
         var tk = behindText(c.x, c.y); a *= tk;
-        ctx.globalAlpha = Math.min(1, a * 1.25 + 0.08 * tk) * CA;
+        ctx.globalAlpha = Math.min(1, a * 1.6 + 0.1 * tk) * CA;
         ctx.drawImage(SPR[0], c.x - rd * 2, c.y - rd * 2, rd * 4, rd * 4);
         if (i % 3 === 0) {                                                                          // faint reflection in the floor
           var ry = oy + (oy - c.y) * 0.8;
