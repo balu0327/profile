@@ -1916,12 +1916,25 @@ a, button { cursor: pointer; }
     }
     var tmp = [0, 0], tmp2 = [0, 0];
     function seg(b, x1, y1, x2, y2) { setB(b, x1, y1, Math.atan2(y2 - y1, x2 - x1), Math.hypot(x2 - x1, y2 - y1)); }
+    var BF = { hF: 0, hH: 0, arch: 0, jig: 0, br: 0, bear: [0, 0, 0, 0] };                                                // the torso's shape this frame
+    function Fy(x, y) {                                                                              // how far a point of the torso moves down (+) or up (-)
+      var u = Math.max(0, Math.min(1, (x - 84) / 134)), sm = u * u * (3 - 2 * u), mid = Math.sin(Math.PI * u);
+      var below = Math.max(0, Math.min(1, (y - 118) / 36)), chest = Math.max(0, 1 - Math.abs(x - 118) / 50);
+      return BF.hF * (1 - sm) + BF.hH * sm                                                           // shoulders and hips each ride their own legs, the back bends between them
+        + BF.arch * mid                                                                              // the back sags and lifts a little with the stride
+        + BF.jig * below * mid                                                                       // the belly swings and settles after the body
+        + BF.br * chest * (y - 112) / 40                                                             // the ribcage breathes
+        + Math.max(0, Math.min(1, (112 - y) / 22)) * -(                                               // over a leg carrying weight, its shoulder blade or hip bone rises above the back
+            3.4 * BF.bear[1] * bump(x, 90, 15) + 2.2 * BF.bear[3] * bump(x, 100, 15)
+          + 2.4 * BF.bear[0] * bump(x, 220, 15) + 1.6 * BF.bear[2] * bump(x, 228, 15));
+    }
+    function bump(x, c, r) { var d = (x - c) / r; return d * d < 1 ? (1 - d * d) * (1 - d * d) : 0; }
     var feet = [0, 0, 0, 0].map(function () { return { x: 0, sx: 0, sw: false, lift: 0, h: 0 }; });
     function legsSolve(amp, s) {
       var reach = walk.reach;
       for (var l = 0; l < 4; l++) {
         var L = LEGS[l], B = legB[l], f = feet[l], p = (walk.phase + L.off) % 1, lift = 0;
-        xf(L.hind ? bP : bT, L.sock[0], L.sock[1], tmp); var hx = tmp[0], hy = tmp[1];
+        xf(L.hind ? bP : bT, L.sock[0], L.sock[1], tmp); var hx = tmp[0], hy = tmp[1] + Fy(L.sock[0], L.sock[1]);
         if (p < DUTY) {                                                                              // planted: stays put on the floor while the body moves over it
           if (f.sw) { f.sw = false; if (L.near && f.lift > 0.3 && walk.spd > 0.15) { walk.tap = walk.tap || []; walk.tap.push(L.rx + f.x - 5); } }
           f.x = Math.min(STR / 2 + 8, f.x + walk.adv);
@@ -1956,7 +1969,7 @@ a, button { cursor: pointer; }
     }
     function feetSettled() { for (var l = 0; l < 4; l++) if (Math.abs(feet[l].x - walk.reach) > 3 || feet[l].h > 0.3) return false; return true; }   // all four paws down and square
     function tailSolve(dt, t, s, amp) {                                                              // a damped spring chain: each bone chases its rest shape and lags its parent
-      xf(bP, T00[0], T00[1], tmp); var bx = tmp[0], by = tmp[1], parent = bP.a;
+      xf(bP, T00[0], T00[1], tmp); var bx = tmp[0], by = tmp[1] + Fy(T00[0], T00[1]), parent = bP.a;
       var flick = Math.max(0, 1 - (performance.now() - flickAt) / 700), fl = Math.sin((performance.now() - flickAt) / 700 * Math.PI * 3) * flick;
       tailJ = [bx, by];
       var go = amp * walk.spd;
@@ -2028,11 +2041,19 @@ a, button { cursor: pointer; }
         if (set !== farSet && inside([bodyShape, neckShape], c.hx, c.hy)) {
           var sp = [bP, bL, bT, bN], j1 = 0, dj = 1e9;
           for (var k = 0; k < sp.length; k++) { var dk = segD(sp[k], c.hx, c.hy); if (dk < dj) { dj = dk; j1 = k; } }
-          c.b1 = BN.indexOf(sp[j1]); c.b2 = c.b1; c.w = 1;
+          c.b1 = BN.indexOf(sp[j1]); c.b2 = c.b1; c.w = 1; c.body = sp[j1] !== bN;
+          for (var l = 0; l < 2; l++) {
+            var Ls = LEGS[l], dsx = c.hx - Ls.sock[0], dsy = c.hy - Ls.sock[1], dd = Math.hypot(dsx, dsy);
+            if (dsy < 0 && dd < 30) { c.b2 = BN.indexOf(legB[l][0]); c.w = 1 - 0.32 * (1 - dd / 30); }   // the shoulder blade or hip bone swings with its leg
+          }
           for (var l = 0; l < 2; l++) {                                                              // the thigh and shoulder muscle: follows the leg more the lower it is
             var L = LEGS[l], hz = 1 - Math.max(0, Math.abs(c.hx - L.sock[0]) - L.w[0] * 0.55) / (L.w[0] * 0.6);   // full weight over the leg's width, fading beyond it
             var wt = legWeight(L, c.hy) * Math.max(0, Math.min(1, hz));
-            if (wt > 0) { c.b2 = BN.indexOf(legB[l][0]); c.w = 1 - wt; }
+            if (wt > 0) {                                                                            // blended across the elbow or knee exactly as the leg below it is
+              var la = legB[l][0], lb = legB[l][1], da = segD(la, c.hx, c.hy), db = segD(lb, c.hx, c.hy);
+              if (db < da) { var tb = la; la = lb; lb = tb; var td = da; da = db; db = td; }
+              c.b2 = BN.indexOf(la); c.b3 = BN.indexOf(lb); c.lw = db - da < 0.6 ? 0.5 + 0.5 * (db - da) / 0.6 : 1; c.w = 1 - wt;
+            }
           }
           return;
         } else if (set !== farSet) set = legB[0].concat(legB[1], tailB, [bH]);
@@ -2128,7 +2149,7 @@ a, button { cursor: pointer; }
       if (now > flickAt + 2500 && Math.random() < dt * (w.mode === "sit" ? 0.35 : 0.12)) flickAt = now;             // idle: the tail tip flicks
     }
 
-    var tmpA = [0, 0], tmpB = [0, 0];
+    var tmpA = [0, 0], tmpB = [0, 0], tmpC = [0, 0];
     function drawCat(now, t, camX, hor) {
       var dt = Math.max(0, Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0)); lastNow = now;
       stepWalk(now, dt);
@@ -2146,17 +2167,28 @@ a, button { cursor: pointer; }
       // pose: standing, walking and sitting blended; the walk adds a small double bob and a little spine flex
       var s = walk.sit * walk.sit * (3 - 2 * walk.sit), amp = walk.amp * (1 - s), ph = walk.phase * Math.PI * 2;
       // each end of the body vaults over its most upright supporting leg, so the shoulders and hips rise and fall in turn
-      function carry(a, b) { var d = 9; [a, b].forEach(function (l) { var f = feet[l]; if (!f.sw) d = Math.min(d, 70 - Math.sqrt(4900 - f.x * f.x)); }); return d > 8 ? 0 : d * 0.42; }
+      function carry(a, b) { var d = 9; [a, b].forEach(function (l) { var f = feet[l]; if (!f.sw) d = Math.min(d, 70 - Math.sqrt(4900 - f.x * f.x)); }); return d > 8 ? 0 : d * 0.6; }
       var k12 = Math.min(1, dt * 12);
       walk.hH = (walk.hH || 0) + (carry(0, 2) - (walk.hH || 0)) * k12; walk.hF = (walk.hF || 0) + (carry(1, 3) - (walk.hF || 0)) * k12;
-      Q.px = lerp(Pv0[0], SIT.px, s); Q.py = lerp(Pv0[1] + walk.hH, SIT.py, s);
-      Q.aL = lerp(aL0 - (walk.hF - walk.hH) / 134, SIT.aL, s); Q.fT = lerp(0, SIT.fT, s);
+      var go = amp * walk.spd, dts = Math.max(dt, 1e-3);
+      var acc = dt ? (walk.spd - (walk.pv || 0)) / dts : 0; walk.pv = walk.spd;                      // leans into speeding up, dips the chest when slowing
+      walk.lean = (walk.lean || 0) + (Math.max(-2.5, Math.min(2.5, -acc * 1.6)) - (walk.lean || 0)) * Math.min(1, dt * 5);
+      var mean = (walk.hF + walk.hH) / 2;                                                            // the belly hangs on a spring, so it lags and settles
+      walk.bv = (walk.bv || 0) + ((mean - (walk.by || 0)) * 140 - (walk.bv || 0) * 9) * dt; walk.by = (walk.by || 0) + walk.bv * dt;
+      BF.hF = walk.hF + walk.lean; BF.hH = walk.hH - walk.lean * 0.4;
+      BF.arch = 2.0 * Math.sin(ph * 2 + 0.8) * go;
+      for (var lb2 = 0; lb2 < 4; lb2++) { var fb = feet[lb2], tgt = fb.sw ? 0 : Math.max(0, 1 - Math.pow(fb.x / 30, 2)) * go; BF.bear[lb2] += (tgt - BF.bear[lb2]) * Math.min(1, dt * 10); }
+      BF.jig = Math.max(-3, Math.min(3, (walk.by - mean) * 2.2));
+      BF.br = still ? 0 : 1.1 * Math.sin(t * 2.0) * (1 - 0.6 * go);
+      Q.px = lerp(Pv0[0], SIT.px, s); Q.py = lerp(Pv0[1], SIT.py, s);
+      Q.aL = lerp(aL0, SIT.aL, s); Q.fT = lerp(0, SIT.fT, s);
       Q.pel = lerp(0, SIT.pel, s); Q.nb = lerp(0, SIT.nb, s);
       var headY = oy + (60 - GY) * sc, recent = now - ptr.t < 2500 && ptr.y > -999;                // the head balances itself: level, looking about or at the cursor
       var want = recent ? Math.max(-0.2, Math.min(0.24, (headY - ptr.y) / H * 0.7)) : (walk.mode === "walk" ? 0 : walk.look);
       walk.hd += (want + lerp(0, SIT.hd, s) - walk.hd) * Math.min(1, dt * 3);
       Q.hd = still ? 0 : walk.hd;
-      pose(Q); legsSolve(amp, s); tailSolve(dt, t, s, amp);
+      pose(Q); var fN = Fy(84, 100); bN.y += fN; bH.y += fN;                                     // neck and head ride on the withers
+      legsSolve(amp, s); tailSolve(dt, t, s, amp);
       if (walk.tap) { walk.tap.forEach(function (x) { addRipple(ox + (x - CX) * sc * fv, oy + 2, 0.32); }); walk.tap = null; }
 
       // the cat hides the floor behind it: its silhouette, posed by the same bones
@@ -2171,7 +2203,7 @@ a, button { cursor: pointer; }
       ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = Math.min(1, age / 1.2) * CA;   // the body and near legs cover the tops of the far legs
       ctx.translate(ox, oy); ctx.scale(sc * fv, sc); ctx.translate(-CX, -GY);
       ctx.fillStyle = ctx.strokeStyle = "#000"; ctx.lineCap = "round";
-      under(bL, [bodyShape]); under(bN, [neckShape]); under(bH, headShapes);
+      ctx.save(); ctx.translate(0, (BF.hF + BF.hH) / 2); under(bL, [bodyShape]); ctx.restore(); under(bN, [neckShape]); under(bH, headShapes);
       strokeChain(ctx, legJ[0], LEGS[0].w.slice(1)); strokeChain(ctx, legJ[1], LEGS[1].w.slice(1));
       strokeChain(ctx, tailJ, TW);
       ctx.restore(); ctx.globalCompositeOperation = "lighter";
@@ -2180,7 +2212,12 @@ a, button { cursor: pointer; }
         var c = cat[i], hx = c.hx, hy = c.hy;
         if (c.ear) { var ex = hx - 51, ey = hy - 80; hx = 51 + ex * earC - ey * earS; hy = 80 + ex * earS + ey * earC; }   // the back ear twitches
         xf(BN[c.b1], hx, hy, tmpA); var tx = tmpA[0], ty = tmpA[1];
-        if (c.w < 1) { xf(BN[c.b2], hx, hy, tmpB); tx = tx * c.w + tmpB[0] * (1 - c.w); ty = ty * c.w + tmpB[1] * (1 - c.w); }
+        if (c.w < 1) {
+          xf(BN[c.b2], hx, hy, tmpB);
+          if (c.b3 != null && c.lw < 1) { xf(BN[c.b3], hx, hy, tmpC); tmpB[0] = tmpB[0] * c.lw + tmpC[0] * (1 - c.lw); tmpB[1] = tmpB[1] * c.lw + tmpC[1] * (1 - c.lw); }
+          tx = tx * c.w + tmpB[0] * (1 - c.w); ty = ty * c.w + tmpB[1] * (1 - c.w);
+        }
+        if (c.body) ty += c.w * Fy(c.hx, c.hy);                                                    // the soft torso
         if (ty > GY - 6) ty = GY - 6 + Math.min(5.5, (ty - (GY - 6)) * 0.3);                         // flesh settles on the floor instead of sinking through it
         var sx = ox + (tx - CX) * sc * fv, sy = oy + (ty - GY) * sc;
         if (c.x < 0) {
