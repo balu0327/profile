@@ -384,7 +384,7 @@ dialog.lightbox[open] { animation: panel-in .35s cubic-bezier(.2,.8,.2,1); }
 .scrollcue { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; z-index: 2;
   font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.32em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
 .scrollcue:hover { color: var(--accent); }
-.scrollcue i { position: relative; width: 1px; height: 46px; overflow: hidden; background: linear-gradient(rgba(93, 214, 44, 0.6), transparent); }
+.scrollcue i { position: relative; width: 1px; height: 46px; overflow: hidden; background: linear-gradient(transparent, rgba(93, 214, 44, 0.6)); }   /* light falls toward the floor */
 .scrollcue i::after { content: ""; position: absolute; left: -1px; top: -14px; width: 3px; height: 14px; background: #d8ffc4; box-shadow: 0 0 8px var(--accent);
   animation: cue 1.9s cubic-bezier(.6,0,.2,1) infinite; }
 @keyframes cue { to { top: 100%; } }
@@ -1897,6 +1897,10 @@ a, button { cursor: pointer; }
       if (now - lastRip > 120) { lastRip = now; addRipple(e.clientX, e.clientY, 0.55); }
     }, { passive: true });
     addEventListener("pointerdown", function (e) { addRipple(e.clientX, e.clientY, 1.4); }, { passive: true });
+    var cueLine = document.querySelector(".scrollcue i");                                           // each drop of light down the scroll cue lands on the floor as a soft ripple
+    if (cueLine && !still) cueLine.addEventListener("animationiteration", function () {
+      if ((window.scrollY || 0) > 60) return; var r = cueLine.getBoundingClientRect(); if (r.width || r.height) addRipple(r.left + r.width / 2, r.bottom + 8, 0.45);
+    });
 
     // ---- the cat: an original cat made of glowing dots, built on a skeleton.
     //      Bones: pelvis, lumbar and thoracic spine, neck, head, four legs of four bones each, and a
@@ -2047,7 +2051,7 @@ a, button { cursor: pointer; }
     var bodyShape, neckShape, headShapes;
     function buildShapes() {
       function ell(x, y, rx, ry) { var p = new Path2D(); p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); return p; }
-      bodyShape = new Path2D("M54 78 C66 82 78 84 94 84 C112 84 128 90 150 91 C172 92 192 86 210 86 C232 87 246 98 247 114 C248 130 240 146 228 154 C220 158 212 158 206 154 C196 148 184 146 170 148 C154 150 140 156 124 161 C108 165 92 163 80 155 C66 146 58 132 57 118 C55 104 52 92 54 78 Z");   // deep chest, tucked waist, round haunch
+      bodyShape = new Path2D("M54 78 C64 80 76 78 92 79 C110 80 126 92 148 93 C170 94 190 84 208 83 C228 83 243 96 243 113 C244 130 238 145 228 153 C220 158 212 158 206 153 C196 146 184 143 170 144 C154 146 140 155 124 161 C108 166 92 164 80 156 C66 147 58 133 57 118 C55 104 52 92 54 78 Z");   // deep chest, tucked waist, round haunch
       neckShape = new Path2D("M40 76 C54 72 66 78 72 92 C76 106 72 120 62 126 L42 120 Z");
       headShapes = [ell(33, 93, 29, 22), ell(13, 103, 13, 10), new Path2D("M20 82 Q25 66 30 61 Q35 68 40 78 Z"), new Path2D("M42 78 Q47 64 51 59 Q57 67 60 82 Z")];
     }
@@ -2181,8 +2185,10 @@ a, button { cursor: pointer; }
        [42, 78, 46, 66, 51, 59, 0.7], [51, 59, 56, 67, 60, 81, 0.7], [47, 76, 49, 69, 51, 65, 0.45]    // far ear
       ].forEach(function (c) { curve(c, c[6], 1); });
       [[76, 90, 100, 100, 100, 138], [208, 94, 188, 118, 200, 146], [128, 150, 156, 141, 188, 144]].forEach(function (c) { curve(c, 0.45, 0); });   // shoulder, thigh and belly lines
-      var PF = grid(FG, 95, GY, mobile ? 520 : 640, function () { return 1; });
-      for (pi = 0; pi < PF.length; pi += 2) add(PF[pi], PF[pi + 1], 0.26 + Math.random() * 0.1, 0, farSet);   // the far legs sit in shadow, behind
+      var fb = layer(); fb.setTransform(1, 0, 0, 1, 0, 0); fb.filter = "blur(5px)"; fb.drawImage(fg.canvas, 0, 0); var FB = fb.getImageData(0, 0, w, h).data;
+      function frim(i) { return Math.min(1, (1 - FB[i + 3] / 255) * 2.6); }
+      var PF = grid(FG, 95, GY, mobile ? 520 : 640, function (x, y, i) { var e = frim(i); return 0.45 + 0.9 * e * e; });
+      for (pi = 0; pi < PF.length; pi += 2) { var fi = ((PF[pi + 1] * S | 0) * w + (PF[pi] * S | 0)) * 4; add(PF[pi], PF[pi + 1], 0.2 + 0.38 * frim(fi), 0, farSet); }   // in shadow, but rim-lit so its shape reads
       var lg = layer(); strokeChain(lg, legJ[0], LEGS[0].w.slice(1)); strokeChain(lg, legJ[1], LEGS[1].w.slice(1));
       var LG = lg.getImageData(0, 0, w, h).data;
       var PL = grid(LG, 140, GY, mobile ? 320 : 420, function (x, y) { return inside([bodyShape], x, y) ? 0 : 1; });
@@ -2201,7 +2207,7 @@ a, button { cursor: pointer; }
     var stopA = 0.6, stopB = 0.82, darkX = 0, lastNow = 0;
     function halfW() { return CW * catPos.sc / 2 / W; }
     function placeCat() {
-      var mobile = W < 700, footY = mobile ? H * 0.975 : H * 0.93;
+      var mobile = W < 700, footY = mobile ? H * 0.91 : H * 0.84;
       catPos.z = CAM * F / Math.max(20, footY - HOR);
       catPos.sc = mobile ? Math.min(W * 1.0 / CW, H * 0.42 / TOP) : Math.min(H * 0.44 / TOP, W * 0.42 / CW);
       stopA = mobile ? 0.45 : 0.62; stopB = mobile ? 0.55 : 0.82; darkX = mobile ? 0 : 0.44;       // on wide screens it fades into the dark before the text
@@ -2265,6 +2271,7 @@ a, button { cursor: pointer; }
       }
       return k;
     }
+    var catBox = { x: 0, y: 0, rx: 1, ry: 1, a: 0 };
     function drawCat(now, t, camX, hor) {
       textRects(now);
       var dt = Math.max(0, Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0)); lastNow = now;
@@ -2273,7 +2280,9 @@ a, button { cursor: pointer; }
       catPos.wx = (walk.x * W - W / 2) * catPos.z / F;
       var sc = catPos.sc, fv = walk.face, ox = W / 2 + (catPos.wx - camX) * F / catPos.z, oy = hor + CAM * F / catPos.z;
       if (ox + CW * sc < -40 || ox - CW * sc > W + 40) return;
+      catBox.a = 0;
       if (darkX) { CA *= Math.max(0, Math.min(1, (walk.x - darkX) / 0.1)); if (CA < 0.01) return; }
+      catBox.x = ox; catBox.y = oy - 80 * sc; catBox.rx = 175 * sc; catBox.ry = 125 * sc; catBox.a = CA * Math.min(1, (now - catT0) / 1500);
       var age = (now - catT0) / 1000;
       if (!catLanded && age > 1.3) { catLanded = true; addRipple(ox, oy - 4, 1.2); }
       if (now > blinkAt + 160 && Math.random() < 0.004) blinkAt = now;
@@ -2386,7 +2395,8 @@ a, button { cursor: pointer; }
         var fog = Math.min(1, z < 3 ? (z - Z0) / 1.4 + 0.25 : 1) * Math.pow(near, 0.55);
         var tw = 0.75 + 0.25 * Math.sin(t * 2 + p.tw);
         var lift = Math.max(0, h) * 2.2;                                 // crests glow brighter
-        var a = Math.min(1, (0.3 + 0.95 * fog) * tw + lift);
+        var a = Math.min(1, (0.24 + 0.82 * fog) * tw + lift);
+        if (catBox.a) { var qx = (sx - catBox.x) / catBox.rx, qy = (sy - catBox.y) / catBox.ry, q2 = qx * qx + qy * qy; if (q2 < 1) a *= 1 - catBox.a * 0.7 * (1 - q2); }   // the floor quiets around the cat
         var blur = z < 2.1 ? 2 : z < 2.9 ? 1 : 0;                         // only the nearest rows go soft
         var r = Math.max(1.3, F * 0.019 / z) * (1 + blur * 0.12);
         ctx.globalAlpha = a * (blur ? 0.4 : 1);                         // near floor dots stay quiet so the cat leads
