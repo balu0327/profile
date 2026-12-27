@@ -2173,10 +2173,10 @@ a, button { cursor: pointer; }
       function rim(i) { return Math.min(1, (1 - B[i + 3] / 255) * 2.3); }
       cat = [];
       var N = mobile ? 2350 : 3000;
-      var P = grid(M, 0, GY, N, function (x, y, i) { var e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)); return 0.35 + 0.5 * e * e + 0.2 * top; });
+      var P = grid(M, 0, GY, N, function (x, y, i) { var e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)); return 0.8 + 0.12 * e + 0.08 * top; });   // near-uniform density
       for (var pi = 0; pi < P.length; pi += 2) {
         var x = P[pi], y = P[pi + 1], i = ((y * S | 0) * w + (x * S | 0)) * 4, e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)), low = Math.max(0, Math.min(1, (y - 140) / 22));
-        add(x, y, Math.max(0.22, Math.min(1, 0.3 + 0.6 * e + 0.2 * top - 0.12 * low * (1 - e))), 0, nearSet);   // lit from above, rim-lit, the underside in shadow
+        add(x, y, Math.max(0.35, Math.min(0.85, 0.5 + 0.22 * e + 0.12 * top - 0.1 * low * (1 - e))), 0, nearSet);   // soft, even light   // lit from above, rim-lit, the underside in shadow
       }
       var cell = {}, gap = mobile ? 1.8 : 1.6;                                                       // the outline: edge pixels thinned to an even spacing
       for (var ey = 2; ey < h - 2; ey += 1) for (var ex = 2; ex < w - 2; ex += 1) {
@@ -2184,20 +2184,19 @@ a, button { cursor: pointer; }
         if (M[ei - 8 + 3] >= 128 && M[ei + 8 + 3] >= 128 && M[ei - w * 8 + 3] >= 128 && M[ei + w * 8 + 3] >= 128) continue;
         var X = ex / S, Y = ey / S, gx = Math.floor(X / gap), gy = Math.floor(Y / gap), ok = true;
         for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1 && ok; dx++) { var q = cell[(gx + dx) + "," + (gy + dy)]; if (q && Math.hypot(q[0] - X, q[1] - Y) < gap) ok = false; }
-        if (ok) { cell[gx + "," + gy] = [X, Y]; add(X, Y, 0.85, 0, nearSet); }
+        if (ok) { cell[gx + "," + gy] = [X, Y]; add(X + (Math.random() - 0.5) * 1.1, Y + (Math.random() - 0.5) * 1.1, 0.7, 0, nearSet); }   // a slightly soft, furry edge
       }
       function curve(c, b, k) {                                                                      // evenly spaced dots along a quadratic curve
         var L = Math.hypot(c[2] - c[0], c[3] - c[1]) + Math.hypot(c[4] - c[2], c[5] - c[3]), n = Math.max(2, Math.round(L / 1.15));
         for (var j = 0; j <= n; j++) { var u = j / n, v = 1 - u; add(v * v * c[0] + 2 * u * v * c[2] + u * u * c[4], v * v * c[1] + 2 * u * v * c[3] + u * u * c[5], b, k, nearSet); }
       }
-      [[15, 90, 22, 84.5, 29, 89, 0.95], [15, 90, 22, 93.5, 29, 89, 0.75],                            // eye: upper and lower lid
-       [1.5, 98.5, 4.5, 97.8, 7.5, 98.5, 1], [1.5, 98.5, 3, 100.5, 4.5, 102, 1], [7.5, 98.5, 6, 100.5, 4.5, 102, 1],   // nose
+      [[16, 90, 22, 86, 28, 89, 0.55], [16, 90, 22, 92.5, 28, 89, 0.4],                            // eye: upper and lower lid
+       [1.5, 98.5, 4.5, 97.8, 7.5, 98.5, 0.7], [1.5, 98.5, 3, 100.5, 4.5, 102, 0.7], [7.5, 98.5, 6, 100.5, 4.5, 102, 0.7],   // nose
        [4.5, 102, 4.8, 104, 5.5, 106, 0.75], [5.5, 106, 9, 109.5, 14, 108, 0.7], [5.5, 106, 3.5, 108, 2, 107.5, 0.6],   // mouth
        [6, 111, 24, 118, 44, 112, 0.5], [14, 86, 22, 81, 31, 85, 0.55],                               // jaw and brow
        [20, 82, 24, 70, 30, 61, 0.85], [30, 61, 36, 69, 40, 78, 0.85], [25, 78, 27, 70, 30, 66, 0.55], // near ear, and its inner fold
        [42, 78, 46, 66, 51, 59, 0.7], [51, 59, 56, 67, 60, 81, 0.7], [47, 76, 49, 69, 51, 65, 0.45]    // far ear
       ].forEach(function (c) { curve(c, c[6], 1); });
-      [[76, 90, 100, 100, 100, 138], [190.2, 94, 173.4, 118, 183.5, 146], [122.9, 150, 146.5, 141, 173.4, 144]].forEach(function (c) { curve(c, 0.45, 0); });   // shoulder, thigh and belly lines
       var fb = layer(); fb.setTransform(1, 0, 0, 1, 0, 0); fb.filter = "blur(5px)"; fb.drawImage(fg.canvas, 0, 0); var FB = fb.getImageData(0, 0, w, h).data;
       function frim(i) { return Math.min(1, (1 - FB[i + 3] / 255) * 2.6); }
       var PF = grid(FG, 95, GY, mobile ? 520 : 640, function (x, y, i) { var e = frim(i); return 0.45 + 0.9 * e * e; });
@@ -2207,7 +2206,7 @@ a, button { cursor: pointer; }
       var PL = grid(LG, 140, GY, mobile ? 320 : 420, function (x, y) { return inside([bodyShape], x, y) ? 0 : 1; });
       for (pi = 0; pi < PL.length; pi += 2) add(PL[pi], PL[pi + 1], 0.5 + Math.random() * 0.3, 0, nearSet);
       catEye = cat.length;
-      for (var qq = 0; qq < 14; qq++) { var a = Math.random() * 6.28, rr = Math.random() * 3; add(22 + Math.cos(a) * rr * 1.6, 90 + Math.sin(a) * rr * 0.6, 1, 3, nearSet); }   // the eye
+      for (var qq = 0; qq < 6; qq++) { var a = Math.random() * 6.28, rr = Math.random() * 1.6; add(22 + Math.cos(a) * rr * 1.3, 89.6 + Math.sin(a) * rr * 0.5, 0.6, 3, nearSet); }   // the eye: small and quiet
       add(4, 100, 1, 1, nearSet); add(5, 102, 1, 1, nearSet); add(6, 101, 1, 1, nearSet);           // the nose
       for (var wk = 0; wk < 3; wk++) for (var s2 = 0; s2 < 12; s2++) add(10 - s2 * 2.6, 106 + wk * 2.6 + s2 * (wk - 1) * 0.6, 0.45 - s2 * 0.03, 1, nearSet);   // whiskers
       cat.sort(function (a, b) { return a.far - b.far; }).reverse();                                // far legs drawn first, behind
@@ -2216,8 +2215,8 @@ a, button { cursor: pointer; }
     }
 
     // ---------- behaviour ----------
-    var walk = window.__catWalk = { x: 0, face: 1, mode: "stand", until: 0, goal: 0, spd: 0, amp: 0, phase: 0, sit: 0, sitTo: 0, sat: true, look: 0, lookAt: 0, hd: 0, stance: [1, 1, 1, 1], exit: false, reach: 0, adv: 0 };
-    var stopA = 0.6, stopB = 0.82, darkX = 0, lastNow = 0;
+    var walk = window.__catWalk = { x: 0, face: -1, mode: "stand", until: 0, goal: 0, spd: 0, amp: 0, phase: 0, sit: 0, sitTo: 0, sat: true, look: 0, lookAt: 0, hd: 0, stance: [1, 1, 1, 1], exit: false, reach: 0, adv: 0 };
+    var stopA = 0.6, stopB = 0.82, darkX = 0, fadeR = 1, lastNow = 0;
     var catSpan = CW;
     function halfW() { return catSpan * catPos.sc / 2 / W; }
     function placeCat() {
@@ -2227,11 +2226,11 @@ a, button { cursor: pointer; }
       buildCat(mobile); catT0 = performance.now(); catLanded = false;
       var x0 = 1e9, x1 = -1e9; cat.forEach(function (c) { if (c.hx < x0) x0 = c.hx; if (c.hx > x1) x1 = c.hx; });
       CX = (x0 + x1) / 2; var span = catSpan = x1 - x0 + 24;                                                   // turns about its true middle; room for the tail's swing
-      catPos.sc = mobile ? Math.min((W - 40) / span, H * 0.42 / TOP) : Math.min(H * 0.44 / TOP, W * 0.42 / CW);   // the whole cat fits, with margins
+      catPos.sc = mobile ? Math.min((W - 40) / span, H * 0.42 / TOP) : Math.min(H * 0.42 / TOP, W * 0.36 / CW);   // the whole cat fits, with margins
       stopA = mobile ? 0.45 : 0.62; stopB = mobile ? 0.55 : 0.82; darkX = mobile ? 0 : 0.44;       // on wide screens it fades into the dark before the text
-      var par = 0.4 * F / catPos.z, room = 1 - halfW() - (32 + par) / W;                             // never stops with any part off screen, even with the view leaning
-      if (!mobile) { stopB = Math.min(stopB, room); stopA = Math.min(stopA, stopB - 0.06); }
-      if (!walk.x) { walk.x = (stopA + stopB) / 2 + 0.04; walk.until = performance.now() + 4500; }
+      var par = 0.24 * F / catPos.z, room = 1 - halfW() - (32 + par) / W;                            // never any part off screen, even with the view leaning
+      fadeR = room; stopB = Math.min(0.74, room - 0.1); stopA = Math.min(0.62, stopB - 0.06);
+      if (!walk.x) { walk.x = (stopA + stopB) / 2; walk.face = -1; walk.until = performance.now() + 4500; }
     }
     function stepWalk(now, dt) {
       var w = walk, hw = halfW();
@@ -2248,10 +2247,10 @@ a, button { cursor: pointer; }
         w.spd = Math.max(0, w.spd - dt * 2.2);
         if (w.spd < 0.15) w.amp = Math.max(0, w.amp - dt * 2.4);
         if (now > w.until && w.amp <= 0 && feetSettled()) {
-          { w.goal = w.face > 0 ? (darkX || -hw - 0.03) : 1 + hw + 0.03; w.exit = true; w.mode = "walk"; }
+          { w.face = -1; w.goal = fadeR; w.exit = true; w.mode = "walk"; }                          // walks on to the right and fades away
         }
       } else if (w.mode === "away") {
-        if (now > w.until) { w.face = w.x < 0.5 ? -1 : 1; w.goal = stopA + Math.random() * (stopB - stopA); w.exit = false; w.mode = "walk"; w.amp = 1; w.spd = 1; }
+        if (now > w.until) { w.face = -1; w.x = darkX - 0.01; w.goal = stopA + Math.random() * (stopB - stopA); w.exit = false; w.mode = "walk"; w.amp = 1; w.spd = 1; }   // a new pass, from the left
       } else {                                                                                       // walk: ease in, ease to a stop
         var left = (w.goal - w.x) * -w.face * W, brake = 0.5 * V * catPos.sc;
         var want = w.exit ? 1 : Math.max(0.14, Math.min(1, left / brake));
@@ -2298,10 +2297,10 @@ a, button { cursor: pointer; }
       stepWalk(now, dt);
       var CA = window.__catAlpha == null ? 1 : window.__catAlpha; if (CA < 0.01) return;
       catPos.wx = (walk.x * W - W / 2) * catPos.z / F;
-      var sc = catPos.sc, fv = walk.face, ox = W / 2 + (catPos.wx - camX * 0.5) * F / catPos.z, oy = hor + CAM * F / catPos.z;
+      var sc = catPos.sc, fv = walk.face, ox = W / 2 + (catPos.wx - camX * 0.3) * F / catPos.z, oy = hor + CAM * F / catPos.z;
       if (ox + CW * sc < -40 || ox - CW * sc > W + 40) return;
       catBox.a = 0;
-      if (darkX) { CA *= Math.max(0, Math.min(1, (walk.x - darkX) / 0.1)); if (CA < 0.01) return; }
+      if (darkX) { CA *= Math.max(0, Math.min(1, (walk.x - darkX) / 0.1)) * Math.max(0, Math.min(1, (fadeR - walk.x) / 0.08)); if (CA < 0.01) return; }   // fades in on the left, out on the right
       catBox.x = ox; catBox.y = oy - 80 * sc; catBox.rx = 175 * sc; catBox.ry = 125 * sc; catBox.a = CA * Math.min(1, (now - catT0) / 1500);
       var age = (now - catT0) / 1000;
       if (!catLanded && age > 1.3) { catLanded = true; addRipple(ox, oy - 4, 1.2); }
@@ -2380,8 +2379,8 @@ a, button { cursor: pointer; }
         }
         c.x = sx + c.ox; c.y = sy + c.oy;
         var drift = Math.min(1, Math.hypot(c.ox, c.oy) / 40);
-        var a = c.k === 3 ? (blink ? 0 : 1) : Math.min(1, c.b * (0.97 + 0.03 * Math.sin(t * 1.2 + c.tw)) + drift * 0.3);
-        var rd = Math.max(1, sc * (c.k === 3 ? 1.3 : 0.8)) * (0.85 + c.b * 0.6);
+        var a = c.k === 3 ? (blink ? 0 : 0.6) : Math.min(1, c.b * (0.97 + 0.03 * Math.sin(t * 1.2 + c.tw)) + drift * 0.3);
+        var rd = Math.max(1, sc * (c.k === 3 ? 0.85 : 0.8)) * (0.85 + c.b * 0.6);
         var tk = behindText(c.x, c.y); a *= tk;
         ctx.globalAlpha = Math.min(1, a * 1.25 + 0.08 * tk) * CA;
         ctx.drawImage(SPR[0], c.x - rd * 2, c.y - rd * 2, rd * 4, rd * 4);
@@ -2390,7 +2389,6 @@ a, button { cursor: pointer; }
           if (ry < H + 10) { ctx.globalAlpha = CA * a * 0.09 * Math.max(0, 1 - (ry - oy) / (TOP * sc * 0.55)); ctx.drawImage(SPR[2], c.x - rd * 2.4, ry - rd * 2.4, rd * 4.8, rd * 4.8); }
         }
       } }
-      if (!blink && cat.length) { var eye = cat[catEye]; if (eye) { var er = sc * 5; ctx.globalAlpha = 0.45 * CA; ctx.drawImage(SPR[4], eye.x - er, eye.y - er, er * 2, er * 2); } }
     }
 
     function frame(now) {
