@@ -1848,16 +1848,16 @@ a, button { cursor: pointer; }
     }, { passive: true });
     addEventListener("pointerdown", function (e) { addRipple(e.clientX, e.clientY, 1.4); }, { passive: true });
 
-    // ---- the cat: an original cat made of glowing dots that walks across the floor.
-    //      Anatomy: a deep ribcage, shoulder blades and hips that roll as each leg bears weight, a
-    //      loose belly pouch, muscular thighs tapering to a hock, oval paws, and a thick tail held
-    //      in a question-mark curve with a slow wave running down it. Each leg is solved every frame
-    //      so paws stay planted while the body moves over them; the head stays level while the body
-    //      bobs. It walks in from one side, stops and looks around, then walks out the other side and
-    //      later comes back the other way. It scatters from the pointer and bursts on a click. ----
-    var CW = 290, CX = 145, GY = 200, TOP = 140, cat = [], catT0 = 0, catLanded = false, catEye = 0, catShapes = [], catPos = { wx: 0, z: 6, sc: 1 };
-    var ptr = { x: -9999, y: -9999 }, blinkAt = 0, twitchAt = 0;
-    addEventListener("pointermove", function (e) { ptr.x = e.clientX; ptr.y = e.clientY; }, { passive: true });
+    // ---- the cat: an original cat made of glowing dots, built on a skeleton.
+    //      Bones: pelvis, lumbar and thoracic spine, neck, head, four legs of four bones each, and a
+    //      ten-bone tail. Every dot is sampled once from one continuous silhouette (body, legs and tail
+    //      together) and bound to its nearest one or two bones, so the body bends as one piece and the
+    //      proportions never change. Legs are solved so paws stay planted; the tail is a damped spring
+    //      chain; the head balances itself. Proportions and gait follow Muybridge's photographs of a
+    //      walking cat (Animal Locomotion, plate 716, 1887). States: walk, stand, sit, idle. ----
+    var CW = 290, CX = 145, GY = 200, TOP = 140, cat = [], catT0 = 0, catLanded = false, catEye = 0, catPos = { wx: 0, z: 6, sc: 1 };
+    var ptr = { x: -9999, y: -9999, t: 0 }, blinkAt = 0, twitchAt = 0;
+    addEventListener("pointermove", function (e) { ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = performance.now(); }, { passive: true });
     document.addEventListener("pointerleave", function () { ptr.x = ptr.y = -9999; });
     addEventListener("pointerdown", function (e) {
       for (var i = 0; i < cat.length; i++) {
@@ -1866,214 +1866,268 @@ a, button { cursor: pointer; }
       }
     }, { passive: true });
 
-    // gait: a lateral walk (hind, fore on the same side, then the other side), each paw down 64% of a stride
+    // ---------- skeleton ----------
+    var BN = [];
+    function bone(r) { var b = { s0x: 0, s0y: 0, a0: 0, x: 0, y: 0, a: 0, c: 1, s: 0, r: r, len: 0 }; BN.push(b); return b; }
+    function setB(b, x, y, a, len) { b.x = x; b.y = y; b.a = a; b.len = len; var d = a - b.a0; b.c = Math.cos(d); b.s = Math.sin(d); }
+    function xf(b, X, Y, out) { var dx = X - b.s0x, dy = Y - b.s0y; out[0] = b.x + dx * b.c - dy * b.s; out[1] = b.y + dx * b.s + dy * b.c; }
+    function freeze(list) { list.forEach(function (b) { b.s0x = b.x; b.s0y = b.y; b.a0 = b.a; b.c = 1; b.s = 0; }); }
+    function wrapA(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    // rest landmarks (cat faces left, floor at GY): hip, lumbar, withers, skull base, nose, tail root
+    var Pv0 = [218, 104], L0 = [170, 100], W0 = [84, 100], N0 = [56, 92], NO0 = [6, 101], T00 = [236, 100];
+    function dist(a, b) { return Math.hypot(b[0] - a[0], b[1] - a[1]); } function ang(a, b) { return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+    var lenL = dist(Pv0, L0), aL0 = ang(Pv0, L0), lenT = dist(L0, W0), aT0 = ang(L0, W0), lenN = dist(W0, N0), aN0 = ang(W0, N0), lenH = dist(N0, NO0), aH0 = ang(N0, NO0), lenP = dist(Pv0, T00), aP0 = ang(Pv0, T00);
+    var bP = bone(24), bL = bone(30), bT = bone(30), bN = bone(16), bH = bone(22), BODY = [bP, bL, bT, bN, bH];
+
+    // gait: lateral-sequence walk; each paw is down 62% of the stride
     var T = 1.1, DUTY = 0.62, STR = 58, V = STR / (DUTY * T);
-    var LEGS = [   // proportions read off Muybridge's walking cat (Animal Locomotion, plate 716): long slim legs, daylight under the belly
-      { hx: 222, hy: 114, rx: 222, l1: 38, l2: 36, w: [30, 17, 10, 8, 6], off: 0, hind: 1, near: 1, lift: 10 },
-      { hx: 88, hy: 120, rx: 92, l1: 34, l2: 42, w: [26, 14, 9.5, 9, 6], off: 0.25, hind: 0, near: 1, lift: 12 },
-      { hx: 229, hy: 112, rx: 229, l1: 38, l2: 36, w: [26, 15, 9, 7, 5], off: 0.5, hind: 1, near: 0, lift: 10 },
-      { hx: 95, hy: 118, rx: 99, l1: 34, l2: 42, w: [22, 12, 8.5, 8, 5], off: 0.75, hind: 0, near: 0, lift: 12 }
+    var LEGS = [   // socket at rest, bone lengths, widths at hip/knee/hock/heel/toe, phase, paw lift
+      { sock: [222, 114], rx: 222, l1: 38, l2: 36, w: [30, 17, 10, 8, 6], off: 0, hind: 1, near: 1, lift: 10 },
+      { sock: [88, 120], rx: 92, l1: 34, l2: 42, w: [26, 14, 9.5, 9, 6], off: 0.25, hind: 0, near: 1, lift: 12 },
+      { sock: [229, 112], rx: 229, l1: 38, l2: 36, w: [26, 15, 9, 7, 5], off: 0.5, hind: 1, near: 0, lift: 10 },
+      { sock: [95, 118], rx: 99, l1: 34, l2: 42, w: [22, 12, 8.5, 8, 5], off: 0.75, hind: 0, near: 0, lift: 12 }
     ];
-    var ribs = [], ribW = [], ribL = [], scap = 0, hipR = 0;
-    var walk = window.__catWalk = { x: 0, face: 1, mode: "stop", until: 0, goal: 0, spd: 0, amp: 0, phase: 0, stance: [1, 1, 1, 1], exit: false }, stopA = 0.6, stopB = 0.82, darkX = 0, lastNow = 0;
+    var legB = LEGS.map(function (L) { return [bone(L.w[0] / 2 + 2), bone(L.w[1] / 2 + 2), bone(L.w[2] / 2 + 2), bone(L.w[3] / 2 + 2)]; });
+    var legJ = [[], [], [], []];
+    var TN = 10, TL = 8.6, TW = [13, 12.5, 12, 11.5, 11, 10, 9.5, 9, 8, 7];
+    var tailB = []; for (var ti = 0; ti < TN; ti++) tailB.push(bone(TW[ti] / 2 + 2));
+    var tailJ = [], ta = [], tv = [], flickAt = 0;
+    // tail shapes, each bone relative to the one before: a question mark when up, wrapped round the paws when sitting
+    var TAIL_UP = [-1.03, -0.07, -0.07, -0.06, -0.05, -0.05, -0.2, -0.3, -0.32, -0.3];
+    var TAIL_SIT = [1.27, 0.45, 0.45, 0.45, 0.42, 0.02, 0.0, 0.0, -0.18, -0.24];
+
+    var SIT = { px: 214, py: 166, aL: aL0 + 0.68, fT: 0.05, pel: -0.3, nb: -0.18, hd: 0.04 };   // upright and compact
+    var Q = { px: 0, py: 0, aL: 0, fT: 0, pel: 0, nb: 0, hd: 0 };
+    function pose(q) {                                                                               // spine forward kinematics
+      setB(bL, q.px, q.py, q.aL, lenL);
+      setB(bP, q.px, q.py, aP0 + (q.aL - aL0) + q.pel, lenP);
+      var lx = q.px + Math.cos(q.aL) * lenL, ly = q.py + Math.sin(q.aL) * lenL, aT = q.aL + (aT0 - aL0) + q.fT;
+      setB(bT, lx, ly, aT, lenT);
+      var wx = lx + Math.cos(aT) * lenT, wy = ly + Math.sin(aT) * lenT, aN = aT + (aN0 - aT0) + q.nb;
+      setB(bN, wx, wy, aN, lenN);
+      setB(bH, wx + Math.cos(aN) * lenN, wy + Math.sin(aN) * lenN, aH0 + q.hd, lenH);
+    }
+    function two(hx, hy, tx, ty, l1, l2, fwd) {                                                      // two-bone reach; joints only bend the natural way
+      var dx = tx - hx, dy = ty - hy, d = Math.max(Math.abs(l1 - l2) + 1, Math.min(Math.hypot(dx, dy), l1 + l2 - 0.4)), an = Math.atan2(dy, dx);
+      var k = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))), ka = an + (fwd ? k : -k);
+      return [hx + Math.cos(ka) * l1, hy + Math.sin(ka) * l1, hx + Math.cos(an) * d, hy + Math.sin(an) * d];
+    }
+    var tmp = [0, 0], tmp2 = [0, 0];
+    function seg(b, x1, y1, x2, y2) { setB(b, x1, y1, Math.atan2(y2 - y1, x2 - x1), Math.hypot(x2 - x1, y2 - y1)); }
+    function legsSolve(amp, s) {
+      for (var l = 0; l < 4; l++) {
+        var L = LEGS[l], B = legB[l], p = (walk.phase + L.off) % 1, fx, lift = 0, u;
+        xf(L.hind ? bP : bT, L.sock[0], L.sock[1], tmp); var hx = tmp[0], hy = tmp[1] + (L.hind ? 0 : 18 * s);   // shoulder blades slide down when it sits
+        if (p < DUTY) fx = -STR / 2 + STR * (p / DUTY);                                              // planted: slides back under the moving body
+        else { u = (p - DUTY) / (1 - DUTY); fx = STR / 2 - STR * u * u * (3 - 2 * u); lift = L.lift * Math.sin(Math.PI * Math.pow(u, 0.8)); }
+        var ln = lift / L.lift * amp, px = L.rx + fx * amp + (L.hind ? 0 : 11 * s), py = GY - 3 - lift * amp, J;   // front paws step back under the chest to sit
+        if (L.hind) {                                                                                // hip, stifle (forward), hock (back), heel, toes
+          var dx = L.near ? 0 : 7;
+          var kx = lerp(px + 8 - 9 * ln, 212 + dx, s), ky = lerp(py - 24 + 2 * ln, 193, s);
+          var fx2 = lerp(px, 186 + dx, s), fy2 = lerp(py, 197, s), tx = lerp(px - 9 + 4 * ln, 177 + dx, s), ty = lerp(Math.min(GY - 1, py + 1 + 3 * ln), 198, s);
+          var k = two(hx, hy, kx, ky, L.l1, L.l2, 1);
+          J = [hx, hy, k[0], k[1], k[2], k[3], fx2, fy2, tx, ty];
+        } else {                                                                                     // shoulder, elbow (back), wrist, paw pad, toes
+          var wx = px + 2 - 7 * ln, wy = py - 11 - 3 * ln, e = two(hx, hy, wx, wy, L.l1, L.l2, 0);
+          var pcx = e[2] - 3 + 8 * ln, pcy = e[3] + 8 - ln;
+          J = [hx, hy, e[0], e[1], e[2], e[3], pcx, pcy, pcx - 6 + 9 * ln, pcy + 2 + 3 * ln];
+        }
+        legJ[l] = J;
+        for (var q = 0; q < 4; q++) seg(B[q], J[q * 2], J[q * 2 + 1], J[q * 2 + 2], J[q * 2 + 3]);
+        if (L.near) {                                                                                // a near paw touching down taps the floor
+          var down = p < DUTY ? 1 : 0;
+          if (down && !walk.stance[l] && amp > 0.5 && walk.spd > 0.2) { walk.tap = walk.tap || []; walk.tap.push(px - 5); }
+          walk.stance[l] = down;
+        }
+      }
+    }
+    function tailSolve(dt, t, s, amp) {                                                              // a damped spring chain: each bone chases its rest shape and lags its parent
+      xf(bP, T00[0], T00[1], tmp); var bx = tmp[0], by = tmp[1], parent = bP.a;
+      var flick = Math.max(0, 1 - (performance.now() - flickAt) / 700), fl = Math.sin((performance.now() - flickAt) / 700 * Math.PI * 3) * flick;
+      tailJ = [bx, by];
+      for (var i = 0; i < TN; i++) {
+        var u = i / (TN - 1);
+        var wave = (0.025 + 0.06 * u) * Math.sin(t * 1.3 - i * 0.55) * (1 - 0.6 * s) + 0.05 * u * Math.sin(walk.phase * Math.PI * 2 - i * 0.45) * amp + (i > 5 ? fl * 0.22 : 0);
+        var target = parent + lerp(TAIL_UP[i], TAIL_SIT[i], s) + wave;
+        if (!dt) { ta[i] = target; tv[i] = 0; }
+        else { tv[i] += (wrapA(target - ta[i]) * 70 - tv[i] * 11) * dt; ta[i] += tv[i] * dt; }
+        parent = ta[i];
+        var ex = bx + Math.cos(ta[i]) * TL, ey = Math.min(GY - 5, by + Math.sin(ta[i]) * TL);     // rests on the floor, never through it
+        seg(tailB[i], bx, by, ex, ey); bx = ex; by = ey; tailJ.push(bx, by);
+      }
+    }
+
+    var bodyShape, neckShape, headShapes;
+    function buildShapes() {
+      function ell(x, y, rx, ry) { var p = new Path2D(); p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); return p; }
+      bodyShape = new Path2D("M58 80 C70 85 80 89 96 90 L200 91 C222 91 236 95 240 107 C243 119 240 131 232 140 C226 148 214 152 204 150 C186 148 170 150 150 152 L104 153 C86 153 72 148 66 138 C62 128 60 120 56 112 Z");
+      neckShape = new Path2D("M44 78 C54 76 62 80 66 90 C70 102 68 114 60 120 L46 116 Z");
+      headShapes = [ell(34, 92, 27, 19), ell(14, 102, 11, 8), new Path2D("M20 82 Q25 66 30 61 Q35 68 40 78 Z"), new Path2D("M42 78 Q47 64 51 59 Q57 67 60 82 Z")];
+    }
+    function strokeChain(g, J, Wd) { for (var q = 2; q < J.length; q += 2) { g.lineWidth = Wd[q / 2 - 1]; g.beginPath(); g.moveTo(J[q - 2], J[q - 1]); g.lineTo(J[q], J[q + 1]); g.stroke(); } }
+    function restPose() {
+      BN.forEach(function (b) { b.a0 = 0; b.s0x = b.s0y = 0; b.c = 1; b.s = 0; });
+      Q.px = Pv0[0]; Q.py = Pv0[1]; Q.aL = aL0; Q.fT = Q.pel = Q.nb = Q.hd = 0;
+      pose(Q); freeze(BODY);
+      var ph = walk.phase; walk.phase = 0; legsSolve(0, 0); walk.phase = ph;
+      tailSolve(0, 0, 0, 0);
+      freeze(BN);
+    }
 
     function buildCat(mobile) {
+      buildShapes(); restPose();
       var S = 2, w = CW * S, h = GY * S;
       function layer() { var c = document.createElement("canvas"); c.width = w; c.height = h; var g = c.getContext("2d"); g.scale(S, S); g.fillStyle = g.strokeStyle = "#fff"; g.lineCap = g.lineJoin = "round"; return g; }
-      function ell(x, y, rx, ry) { var p = new Path2D(); p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); return p; }
-      catShapes = [
-        new Path2D("M58 80 C70 85 80 89 96 90 L200 91 C222 91 236 95 240 107 C243 119 240 131 232 140 C226 148 214 152 204 150 C186 148 170 150 150 152 L104 153 C86 153 72 148 66 138 C62 128 60 120 56 112 Z"),   // level back, deep chest, tucked flank
-        new Path2D("M44 78 C54 76 62 80 66 90 C70 102 68 114 60 120 L46 116 Z"),                       // short thick neck
-        ell(34, 92, 27, 19), ell(14, 102, 11, 8),                                                       // skull, muzzle
-        new Path2D("M20 82 Q25 66 30 61 Q35 68 40 78 Z"), new Path2D("M42 78 Q47 64 51 59 Q57 67 60 82 Z")   // ears
-      ];
-      var g = layer(); catShapes.forEach(function (p) { g.fill(p); });
-      var bg = layer(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.filter = "blur(10px)"; bg.drawImage(g.canvas, 0, 0);
-      var dg = layer(); dg.lineWidth = 1.3;                                                        // muscle and feature lines
-      ["M84 94 Q96 104 100 126", "M120 112 Q160 124 196 118", "M212 100 Q200 122 204 146", "M29 68 L32 78", "M50 66 L52 78",
-       "M8 108 Q14 111 22 109", "M16 86 Q24 82 32 86"].forEach(function (d) { dg.stroke(new Path2D(d)); });
-      var M = g.getImageData(0, 0, w, h).data, B = bg.getImageData(0, 0, w, h).data, D = dg.getImageData(0, 0, w, h).data;
-      function add(x, y, b, k, extra) {
-        var c = { hx: x, hy: y, b: b, k: k, x: -1, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, tw: Math.random() * 6.28,
-          ws: Math.max(0, 1 - Math.hypot(x - 96, y - 92) / 20), wh: Math.max(0, 1 - Math.hypot(x - 222, y - 94) / 20) };
-        if (extra) for (var q in extra) c[q] = extra[q]; cat.push(c);
+      var g = layer();                                                                               // one continuous silhouette: body, neck, head, near legs, tail
+      g.fill(bodyShape); g.fill(neckShape); headShapes.forEach(function (p) { g.fill(p); });
+      strokeChain(g, legJ[0], LEGS[0].w.slice(1).map(function (v, i) { return (LEGS[0].w[i] + v) / 2; }));
+      strokeChain(g, legJ[1], LEGS[1].w.slice(1).map(function (v, i) { return (LEGS[1].w[i] + v) / 2; }));
+      strokeChain(g, tailJ, TW);
+      var fg = layer();                                                                              // the far legs, seen behind the body
+      strokeChain(fg, legJ[2], LEGS[2].w.slice(1).map(function (v, i) { return (LEGS[2].w[i] + v) / 2; }));
+      strokeChain(fg, legJ[3], LEGS[3].w.slice(1).map(function (v, i) { return (LEGS[3].w[i] + v) / 2; }));
+      var bg = layer(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.filter = "blur(9px)"; bg.drawImage(g.canvas, 0, 0);
+      var dg = layer(); dg.lineWidth = 1.3;                                                          // muscle and feature lines
+      ["M84 94 Q96 104 100 126", "M120 112 Q160 124 196 118", "M212 100 Q200 122 204 146", "M29 68 L32 78", "M50 66 L52 78", "M8 108 Q14 111 22 109", "M16 86 Q24 82 32 86"].forEach(function (d) { dg.stroke(new Path2D(d)); });
+      var M = g.getImageData(0, 0, w, h).data, B = bg.getImageData(0, 0, w, h).data, D = dg.getImageData(0, 0, w, h).data, FG = fg.getImageData(0, 0, w, h).data;
+      var nearSet = BODY.concat(legB[0], legB[1], tailB), farSet = legB[2].concat(legB[3]);
+      function segD(b, x, y) {                                                                       // distance to a bone, in units of its thickness
+        var ex = b.s0x + Math.cos(b.a0) * b.len, ey = b.s0y + Math.sin(b.a0) * b.len, dx = ex - b.s0x, dy = ey - b.s0y, l2 = dx * dx + dy * dy || 1;
+        var u = Math.max(0, Math.min(1, ((x - b.s0x) * dx + (y - b.s0y) * dy) / l2));
+        return Math.hypot(x - (b.s0x + dx * u), y - (b.s0y + dy * u)) / b.r;
       }
-      function headish(x, y) { return x < 60 && y < 118 ? 1 : 0; }
+      function bind(c, set) {                                                                        // nearest one or two bones; blended across joints
+        if (c.k === 3 || c.k === 1 || c.hx < 46 || (c.hy < 80 && c.hx < 62)) { c.b1 = BN.indexOf(bH); c.b2 = c.b1; c.w = 1; return; }
+        var d1 = 1e9, d2 = 1e9, i1 = 0, i2 = 0;
+        for (var i = 0; i < set.length; i++) { var d = segD(set[i], c.hx, c.hy); if (d < d1) { d2 = d1; i2 = i1; d1 = d; i1 = i; } else if (d < d2) { d2 = d; i2 = i; } }
+        c.b1 = BN.indexOf(set[i1]); c.b2 = BN.indexOf(set[i2]); c.w = d2 - d1 < 0.6 ? 0.5 + 0.5 * (d2 - d1) / 0.6 : 1;
+      }
+      function add(x, y, b, k, set) {
+        var c = { hx: x, hy: y, b: b, k: k, x: -1, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, tw: Math.random() * 6.28, ear: (y < 80 && x > 41 && x < 62) ? 1 : 0, far: set === farSet ? 1 : 0 };
+        bind(c, set); cat.push(c);
+      }
       cat = [];
-      var N = mobile ? 2100 : 2700, tries = 0;
+      var N = mobile ? 2700 : 3400, tries = 0;
       while (cat.length < N && tries++ < N * 60) {
         var x = Math.random() * CW, y = Math.random() * GY, i = ((y * S | 0) * w + (x * S | 0)) * 4;
         if (M[i + 3] < 128) continue;
-        var e = Math.min(1, (1 - B[i + 3] / 255) * 2.3);                                          // 0 deep inside, 1 at the outline
-        var top = Math.max(0, Math.min(1, (140 - y) / 50));                                         // light from above: back bright, belly in shadow
-        if (Math.random() > 0.15 + 0.7 * e * e + 0.28 * top) continue;
-        add(x, y, Math.min(1, 0.12 + 0.72 * e + 0.3 * top), headish(x, y));
+        var e = Math.min(1, (1 - B[i + 3] / 255) * 2.3), top = Math.max(0, Math.min(1, (140 - y) / 50));   // rim light, and light from above
+        if (Math.random() > 0.15 + 0.7 * e * e + 0.26 * top) continue;
+        add(x, y, Math.min(1, 0.14 + 0.72 * e + 0.28 * top), 0, nearSet);
       }
       for (tries = 0; tries < N * 5; tries++) {
         var x2 = Math.random() * CW, y2 = Math.random() * GY, j = ((y2 * S | 0) * w + (x2 * S | 0)) * 4;
-        if (D[j + 3] > 140 && M[j + 3] > 128 && Math.random() < 0.5) add(x2, y2, 0.75, headish(x2, y2));
+        if (D[j + 3] > 140 && M[j + 3] > 128 && Math.random() < 0.5) add(x2, y2, 0.75, 0, nearSet);
       }
-      // legs and tail: dots spread over a tapering limb, more where it is wide, densest at its edges
-      function ribbon(r, n, bright, Wj) {
-        var mx = Math.max.apply(null, Wj), made = 0, guard = 0;
-        while (made < n && guard++ < n * 20) {
-          var u = Math.random(), f = u * (Wj.length - 1), s = Math.min(Wj.length - 2, f | 0), wd = Wj[s] + (Wj[s + 1] - Wj[s]) * (f - s);
-          if (Math.random() > 0.35 + 0.65 * wd / mx) continue;
-          var v = Math.random() < 0.6 ? (Math.random() < 0.5 ? -1 : 1) * (0.72 + Math.random() * 0.28) : Math.random() * 2 - 1;
-          add(0, 0, (0.3 + 0.62 * Math.abs(v)) * bright, 5, { r: r, u: u, v: v }); made++;
-        }
+      var nf = 0; for (tries = 0; nf < (mobile ? 300 : 380) && tries < 40000; tries++) {
+        var x3 = Math.random() * CW, y3 = 100 + Math.random() * 100, q = ((y3 * S | 0) * w + (x3 * S | 0)) * 4;
+        if (FG[q + 3] > 128) { add(x3, y3, 0.4 + Math.random() * 0.15, 0, farSet); nf++; }
       }
-      var m = mobile ? 0.8 : 1;
-      ribbon(0, 380 * m | 0, 1.05, LEGS[0].w); ribbon(1, 300 * m | 0, 1.05, LEGS[1].w); ribbon(2, 230 * m | 0, 0.45, LEGS[2].w); ribbon(3, 190 * m | 0, 0.45, LEGS[3].w);
-      ribbon(4, 260 * m | 0, 0.9, [14, 12, 11, 10, 9, 7]);
       catEye = cat.length;
-      for (var q = 0; q < 14; q++) { var a = Math.random() * 6.28, rr = Math.random() * 3; add(22 + Math.cos(a) * rr * 1.6, 90 + Math.sin(a) * rr * 0.6, 1, 3); }   // the eye
-      add(4, 100, 1, 1); add(5, 102, 1, 1); add(6, 101, 1, 1);                                     // the nose
-      for (var wk = 0; wk < 3; wk++) for (var s2 = 0; s2 < 12; s2++) add(10 - s2 * 2.6, 106 + wk * 2.6 + s2 * (wk - 1) * 0.6, 0.45 - s2 * 0.03, 1);   // whiskers
+      for (var qq = 0; qq < 14; qq++) { var a = Math.random() * 6.28, rr = Math.random() * 3; add(22 + Math.cos(a) * rr * 1.6, 90 + Math.sin(a) * rr * 0.6, 1, 3, nearSet); }   // the eye
+      add(4, 100, 1, 1, nearSet); add(5, 102, 1, 1, nearSet); add(6, 101, 1, 1, nearSet);           // the nose
+      for (var wk = 0; wk < 3; wk++) for (var s2 = 0; s2 < 12; s2++) add(10 - s2 * 2.6, 106 + wk * 2.6 + s2 * (wk - 1) * 0.6, 0.45 - s2 * 0.03, 1, nearSet);   // whiskers
+      cat.sort(function (a, b) { return a.far - b.far; }).reverse();                                // far legs drawn first, behind
+      for (var ci = 0; ci < cat.length; ci++) if (cat[ci].k === 3) { catEye = ci; break; }
     }
 
+    // ---------- behaviour ----------
+    var walk = window.__catWalk = { x: 0, face: 1, mode: "sit", until: 0, goal: 0, spd: 0, amp: 0, phase: 0, sit: 1, sitTo: 1, sat: true, look: 0, lookAt: 0, hd: 0, stance: [1, 1, 1, 1], exit: false };
+    var stopA = 0.6, stopB = 0.82, darkX = 0, lastNow = 0;
     function halfW() { return CW * catPos.sc / 2 / W; }
     function placeCat() {
       var mobile = W < 700, footY = mobile ? H * 0.975 : H * 0.93;
       catPos.z = CAM * F / Math.max(20, footY - HOR);
       catPos.sc = mobile ? Math.min(W * 1.0 / CW, H * 0.42 / TOP) : Math.min(H * 0.44 / TOP, W * 0.42 / CW);
-      stopA = mobile ? 0.45 : 0.62; stopB = mobile ? 0.55 : 0.82; darkX = mobile ? 0 : 0.44;   // on wide screens it fades into the dark before the text
-      if (!walk.x) { walk.x = (stopA + stopB) / 2 + 0.04; walk.mode = "stop"; walk.until = performance.now() + 3200; }
+      stopA = mobile ? 0.45 : 0.62; stopB = mobile ? 0.55 : 0.82; darkX = mobile ? 0 : 0.44;       // on wide screens it fades into the dark before the text
+      if (!walk.x) { walk.x = (stopA + stopB) / 2 + 0.04; walk.until = performance.now() + 4500; }
       buildCat(mobile); catT0 = performance.now(); catLanded = false;
     }
-
     function stepWalk(now, dt) {
       var w = walk, hw = halfW();
+      w.sit = w.sitTo > w.sit ? Math.min(w.sitTo, w.sit + dt / 1.1) : Math.max(w.sitTo, w.sit - dt / 0.9);   // sits down in 1.1 s, stands up in 0.9 s
       if (still) { w.spd = w.amp = 0; return; }
-      if (w.mode === "hold") return;                                                            // frozen pose, for checking against reference photos
-      if (w.mode === "stop") {                                                                     // stand, look around
+      if (w.mode === "hold") return;                                                                 // frozen, for checking poses
+      if (!window.__loaderDone) { w.until = now + 4500; return; }                                    // stays put until the page is showing
+      if (w.mode === "sit") {
+        w.sitTo = 1;
+        if (now > w.until) { w.sitTo = 0; w.mode = "rise"; }
+      } else if (w.mode === "rise") {
+        if (w.sit <= 0) { w.mode = "stand"; w.until = now + 500 + Math.random() * 700; }
+      } else if (w.mode === "stand") {                                                               // stand, look around
         w.spd = Math.max(0, w.spd - dt * 2.2);
         if (w.spd < 0.15) w.amp = Math.max(0, w.amp - dt * 2.4);
-        if (now > w.until) { w.goal = w.face > 0 ? (darkX || -hw - 0.03) : 1 + hw + 0.03; w.exit = true; w.mode = "walk"; }
-      } else if (w.mode === "away") {                                                              // off screen, waiting to come back
-        if (now > w.until) {
-          w.face = w.x < 0.5 ? -1 : 1;                                                             // comes in from the side it left by, facing the other way
-          w.goal = stopA + Math.random() * (stopB - stopA); w.exit = false; w.mode = "walk"; w.amp = 1; w.spd = 1;
+        if (now > w.until && w.amp <= 0) {
+          if (!w.sat && Math.random() < 0.6) { w.mode = "sit"; w.sat = true; w.until = now + 5000 + Math.random() * 5000; }
+          else { w.goal = w.face > 0 ? (darkX || -hw - 0.03) : 1 + hw + 0.03; w.exit = true; w.mode = "walk"; }
         }
-      } else {
+      } else if (w.mode === "away") {
+        if (now > w.until) { w.face = w.x < 0.5 ? -1 : 1; w.goal = stopA + Math.random() * (stopB - stopA); w.exit = false; w.mode = "walk"; w.amp = 1; w.spd = 1; }
+      } else {                                                                                       // walk: ease in, ease to a stop
         var left = (w.goal - w.x) * -w.face * W, brake = 0.5 * V * catPos.sc;
         var want = w.exit ? 1 : Math.max(0.14, Math.min(1, left / brake));
         w.amp = Math.min(1, w.amp + dt * 4);
         w.spd += (want - w.spd) * Math.min(1, dt * (want > w.spd ? 1.8 : 4));
         if (left <= 0) {
           if (w.exit) { w.mode = "away"; w.until = now + 1400 + Math.random() * 1400; w.spd = 0; }
-          else { w.mode = "stop"; w.until = now + 3500 + Math.random() * 3000; }
+          else { w.mode = "stand"; w.sat = false; w.until = now + 1200 + Math.random() * 1600; }
         }
       }
       w.x += -w.face * V * catPos.sc * w.spd * dt / W;
       w.phase = (w.phase + dt / T * w.spd) % 1;
+      if (now > w.lookAt) { w.look = (Math.random() - 0.4) * 0.34; w.lookAt = now + 1500 + Math.random() * 2600; }   // idle: looks about
+      if (now > flickAt + 2500 && Math.random() < dt * (w.mode === "sit" ? 0.35 : 0.12)) flickAt = now;             // idle: the tail tip flicks
     }
 
-    function smooth(J, Wj, sub) {                                                                  // a smooth limb through its joints
-      var P = [], Wd = [], n = Wj.length;
-      for (var i = 0; i < n - 1; i++) {
-        var i0 = Math.max(0, i - 1), i2 = i + 1, i3 = Math.min(n - 1, i + 2);
-        for (var s = 0; s < sub; s++) {
-          var u = s / sub, u2 = u * u, u3 = u2 * u;
-          for (var d = 0; d < 2; d++) {
-            var p0 = J[i0 * 2 + d], p1 = J[i * 2 + d], p2 = J[i2 * 2 + d], p3 = J[i3 * 2 + d];
-            P.push(0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3));
-          }
-          Wd.push(Wj[i] + (Wj[i2] - Wj[i]) * u * u * (3 - 2 * u));
-        }
-      }
-      P.push(J[(n - 1) * 2], J[(n - 1) * 2 + 1]); Wd.push(Wj[n - 1]);
-      var Lc = [0]; for (var k = 1; k < Wd.length; k++) Lc.push(Lc[k - 1] + Math.hypot(P[k * 2] - P[k * 2 - 2], P[k * 2 + 1] - P[k * 2 - 1]));
-      return [P, Wd, Lc];
-    }
-    function two(hx, hy, tx, ty, l1, l2, fwd) {                                                    // two-bone reach; fwd bends the joint toward the head
-      var dx = tx - hx, dy = ty - hy, d = Math.min(Math.hypot(dx, dy), l1 + l2 - 0.5), ang = Math.atan2(dy, dx);
-      var k = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))), ka = ang + (fwd ? k : -k);
-      return [hx + Math.cos(ka) * l1, hy + Math.sin(ka) * l1];
-    }
-    function solve(t, bob) {
-      var amp = walk.amp;
-      for (var l = 0; l < 4; l++) {
-        var L = LEGS[l], p = (walk.phase + L.off) % 1, fx, lift = 0, s;
-        if (p < DUTY) fx = -STR / 2 + STR * (p / DUTY);                                            // planted: slides back under the moving body
-        else { s = (p - DUTY) / (1 - DUTY); fx = STR / 2 - STR * s * s * (3 - 2 * s); lift = L.lift * Math.sin(Math.PI * Math.pow(s, 0.8)); }
-        var ln = lift / L.lift * amp, px = L.rx + fx * amp, py = GY - 3 - lift * amp;
-        var rise = p < DUTY ? Math.sin(Math.PI * p / DUTY) * amp * 0.7 : 0;                              // a shoulder or hip lifts while its leg bears weight
-        if (L.near) { if (L.hind) hipR = rise; else scap = rise; }
-        var hx = L.hx, hy = L.hy + bob - rise * 1.2, J;
-        if (L.hind) {                                                                              // hip, stifle (forward), hock (back), paw, toes
-          var kx = px + 8 - 9 * ln, ky = py - 24 + 2 * ln, kn = two(hx, hy, kx, ky, L.l1, L.l2, 1);
-          J = [hx, hy, kn[0], kn[1], kx, ky, px, py, px - 9 + 4 * ln, Math.min(GY - 1, py + 1 + 3 * ln)];
-        } else {                                                                                   // shoulder, elbow (back), wrist, paw that curls back in the air
-          var wx = px + 2 - 7 * ln, wy = py - 11 - 3 * ln, el = two(hx, hy, wx, wy, L.l1, L.l2, 0);
-          var pcx = wx - 3 + 8 * ln, pcy = wy + 8 - 1 * ln;
-          J = [hx, hy, el[0], el[1], wx, wy, pcx, pcy, pcx - 6 + 9 * ln, pcy + 2 + 3 * ln];
-        }
-        var R = smooth(J, L.w, 5); ribs[l] = R[0]; ribW[l] = R[1]; ribL[l] = R[2];
-        if (L.near) {                                                                              // a near paw touching down taps the floor
-          var down = p < DUTY ? 1 : 0;
-          if (down && !walk.stance[l] && amp > 0.5 && walk.spd > 0.2) { walk.tap = walk.tap || []; walk.tap.push(px - 5); }
-          walk.stance[l] = down;
-        }
-      }
-      var TJ = [[236, 98], [250, 80], [262, 58], [268, 38], [266, 24], [258, 17]], tj = [];        // tail: a question mark, a slow wave down it
-      for (var n = 0; n < TJ.length; n++) {
-        var u = n / (TJ.length - 1), wv = Math.pow(u, 1.3) * (6 * Math.sin(t * 1.3 - n * 0.7) + 2.5 * Math.sin(walk.phase * Math.PI * 2 - n * 0.5) * amp);
-        tj.push(TJ[n][0] + wv, TJ[n][1] + (n ? 0 : bob) + Math.abs(wv) * 0.2);
-      }
-      var RT = smooth(tj, [14, 12, 11, 10, 9, 7], 5); ribs[4] = RT[0]; ribW[4] = RT[1]; ribL[4] = RT[2];
-    }
-    function ribAt(r, u, v, out) {
-      var P = ribs[r], Wd = ribW[r], Lc = ribL[r], n = Wd.length, target = u * Lc[n - 1], k = 1;
-      while (k < n - 1 && Lc[k] < target) k++;
-      var s = k - 1, f = Math.max(0, Math.min(1, (target - Lc[s]) / ((Lc[k] - Lc[s]) || 1)));
-      var x0 = P[s * 2], y0 = P[s * 2 + 1], dx = P[k * 2] - x0, dy = P[k * 2 + 1] - y0, len = Math.hypot(dx, dy) || 1;
-      var hw = (Wd[s] + (Wd[k] - Wd[s]) * f) / 2;
-      out[0] = x0 + dx * f - dy / len * v * hw; out[1] = y0 + dy * f + dx / len * v * hw;
-    }
-
-    var headA = 0, tmp = [0, 0];
+    var tmpA = [0, 0], tmpB = [0, 0];
     function drawCat(now, t, camX, hor) {
       var dt = Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0); lastNow = now;
       stepWalk(now, dt);
       var CA = window.__catAlpha == null ? 1 : window.__catAlpha; if (CA < 0.01) return;
       catPos.wx = (walk.x * W - W / 2) * catPos.z / F;
       var sc = catPos.sc, fv = walk.face, ox = W / 2 + (catPos.wx - camX) * F / catPos.z, oy = hor + CAM * F / catPos.z;
-      if (ox + CW * sc < -40 || ox - CW * sc > W + 40) return;                                    // off screen
+      if (ox + CW * sc < -40 || ox - CW * sc > W + 40) return;
       if (darkX) { CA *= Math.max(0, Math.min(1, (walk.x - darkX) / 0.1)); if (CA < 0.01) return; }
       var age = (now - catT0) / 1000;
       if (!catLanded && age > 1.3) { catLanded = true; addRipple(ox, oy - 4, 1.2); }
       if (now > blinkAt + 160 && Math.random() < 0.004) blinkAt = now;
       if (now > twitchAt + 400 && Math.random() < 0.003) twitchAt = now;
-      var blink = now - blinkAt < 160, twitch = now - twitchAt < 400 ? Math.sin((now - twitchAt) / 400 * Math.PI * 3) * 4 : 0;
-      var bob = Math.sin(walk.phase * Math.PI * 4 + 0.6) * 0.9 * walk.amp * walk.spd;
-      var look = walk.mode === "walk" ? 0.35 : 1;                                                 // watches the cursor most when it stops
-      var want = still ? 0 : Math.max(-0.18, Math.min(0.18, (ptr.y > -999 ? (ptr.y - (oy - TOP * sc * 0.7)) / H : 0) * 0.6)) * look + Math.sin(t * 0.45) * 0.035;
-      headA += (want - headA) * 0.05;
-      var ca = Math.cos(headA), sa = Math.sin(headA);
-      solve(t, bob);
+      var blink = now - blinkAt < 160, twitch = now - twitchAt < 400 ? Math.sin((now - twitchAt) / 400 * Math.PI * 3) * 0.16 : 0;
+
+      // pose: standing, walking and sitting blended; the walk adds a small double bob and a little spine flex
+      var s = walk.sit * walk.sit * (3 - 2 * walk.sit), amp = walk.amp * (1 - s), ph = walk.phase * Math.PI * 2;
+      var bob = -Math.cos(ph * 2) * 0.9 * amp * walk.spd;
+      Q.px = lerp(Pv0[0], SIT.px, s); Q.py = lerp(Pv0[1] + bob, SIT.py, s);
+      Q.aL = lerp(aL0 + 0.012 * Math.sin(ph) * amp, SIT.aL, s); Q.fT = lerp(0.018 * Math.sin(ph + 1.2) * amp, SIT.fT, s);
+      Q.pel = lerp(0.02 * Math.sin(ph + 0.5) * amp, SIT.pel, s); Q.nb = lerp(0, SIT.nb, s);
+      var headY = oy + (60 - GY) * sc, recent = now - ptr.t < 2500 && ptr.y > -999;                // the head balances itself: level, looking about or at the cursor
+      var want = recent ? Math.max(-0.2, Math.min(0.24, (headY - ptr.y) / H * 0.7)) : (walk.mode === "walk" ? 0 : walk.look);
+      walk.hd += (want + lerp(0, SIT.hd, s) - walk.hd) * Math.min(1, dt * 3);
+      Q.hd = still ? 0 : walk.hd;
+      pose(Q); legsSolve(amp, s); tailSolve(dt, t, s, amp);
       if (walk.tap) { walk.tap.forEach(function (x) { addRipple(ox + (x - CX) * sc * fv, oy + 2, 0.32); }); walk.tap = null; }
-      function X(x) { return ox + (x - CX) * sc * fv; } function Y(y) { return oy + (y - GY) * sc; }
-      ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = Math.min(1, age / 1.2) * CA;   // the cat hides the floor behind it
+
+      // the cat hides the floor behind it: its silhouette, posed by the same bones
+      ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = Math.min(1, age / 1.2) * CA;
       ctx.translate(ox, oy); ctx.scale(sc * fv, sc); ctx.translate(-CX, -GY);
       ctx.fillStyle = ctx.strokeStyle = "#000"; ctx.lineCap = "round";
-      ctx.save(); ctx.translate(0, bob); catShapes.forEach(function (p) { ctx.fill(p); }); ctx.restore();
-      for (var r = 0; r < 5; r++) { var P = ribs[r], Wd = ribW[r]; for (var q = 2; q < P.length; q += 2) { ctx.lineWidth = Wd[q / 2]; ctx.beginPath(); ctx.moveTo(P[q - 2], P[q - 1]); ctx.lineTo(P[q], P[q + 1]); ctx.stroke(); } }
+      function under(b, shapes) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a - b.a0); ctx.translate(-b.s0x, -b.s0y); shapes.forEach(function (p) { ctx.fill(p); }); ctx.restore(); }
+      under(bL, [bodyShape]); under(bN, [neckShape]); under(bH, headShapes);
+      for (var l = 0; l < 4; l++) strokeChain(ctx, legJ[l], LEGS[l].w.slice(1));
+      strokeChain(ctx, tailJ, TW);
       ctx.restore(); ctx.globalCompositeOperation = "lighter";
-      var R = 90, R2 = R * R;
+
+      var R = 90, R2 = R * R, earC = Math.cos(twitch), earS = Math.sin(twitch);
       for (var i = 0; i < cat.length; i++) {
-        var c = cat[i], tx, ty;
-        if (c.k === 5) { ribAt(c.r, c.u, c.v, tmp); tx = tmp[0]; ty = tmp[1]; }
-        else {
-          tx = c.hx; ty = c.hy + bob - c.ws * scap * 3 - c.wh * hipR * 2;                         // shoulder blade and hip roll
-          if (c.k === 1 || c.k === 3) {                                                           // the head turns about the neck and stays level
-            var px = tx - 62, py = ty - 96 - bob * 0.85;
-            if (c.k === 1 && c.hy < 76 && c.hx > 41) py += twitch * (76 - c.hy) / 16;
-            tx = 62 + px * ca - py * sa; ty = 96 + px * sa + py * ca;
-          }
-        }
-        var sx = X(tx), sy = Y(ty);
-        if (c.x < 0) {                                                                            // gather in from a loose cloud
+        var c = cat[i], hx = c.hx, hy = c.hy;
+        if (c.ear) { var ex = hx - 51, ey = hy - 80; hx = 51 + ex * earC - ey * earS; hy = 80 + ex * earS + ey * earC; }   // the back ear twitches
+        xf(BN[c.b1], hx, hy, tmpA); var tx = tmpA[0], ty = tmpA[1];
+        if (c.w < 1) { xf(BN[c.b2], hx, hy, tmpB); tx = tx * c.w + tmpB[0] * (1 - c.w); ty = ty * c.w + tmpB[1] * (1 - c.w); }
+        if (ty > GY - 6) ty = GY - 6 + Math.min(5.5, (ty - (GY - 6)) * 0.3);                         // flesh settles on the floor instead of sinking through it
+        var sx = ox + (tx - CX) * sc * fv, sy = oy + (ty - GY) * sc;
+        if (c.x < 0) {
           if (still) { c.ox = c.oy = 0; }
           else { var a0 = Math.random() * 6.28, r0 = 120 + Math.random() * 380; c.ox = Math.cos(a0) * r0; c.oy = Math.sin(a0) * r0 * 0.6 - 80; }
           c.x = sx + c.ox; c.y = sy + c.oy;
@@ -2084,20 +2138,17 @@ a, button { cursor: pointer; }
           c.vx -= c.ox * 0.06; c.vy -= c.oy * 0.06; c.vx *= 0.8; c.vy *= 0.8; c.ox += c.vx; c.oy += c.vy;
         }
         c.x = sx + c.ox; c.y = sy + c.oy;
-        var drift = Math.min(1, Math.hypot(c.ox, c.oy) / 40);                                    // loose dots glow a little hotter
+        var drift = Math.min(1, Math.hypot(c.ox, c.oy) / 40);
         var a = c.k === 3 ? (blink ? 0 : 1) : Math.min(1, c.b * (0.8 + 0.2 * Math.sin(t * 2.2 + c.tw)) + drift * 0.3);
         var rd = Math.max(1, sc * (c.k === 3 ? 1.3 : 0.8)) * (0.85 + c.b * 0.6);
         ctx.globalAlpha = Math.min(1, a * 1.25 + 0.08) * CA;
         ctx.drawImage(SPR[0], c.x - rd * 2, c.y - rd * 2, rd * 4, rd * 4);
-        if (i % 2 === 0) {                                                                        // faint reflection in the floor
+        if (i % 2 === 0) {                                                                          // faint reflection in the floor
           var ry = oy + (oy - c.y) * 0.8;
           if (ry < H + 10) { ctx.globalAlpha = CA * a * 0.13 * Math.max(0, 1 - (ry - oy) / (TOP * sc * 0.55)); ctx.drawImage(SPR[2], c.x - rd * 2.4, ry - rd * 2.4, rd * 4.8, rd * 4.8); }
         }
       }
-      if (!blink && cat.length) {                                                                 // a soft glint in the eye
-        var eye = cat[catEye];
-        if (eye) { var er = sc * 5; ctx.globalAlpha = 0.45 * CA; ctx.drawImage(SPR[4], eye.x - er, eye.y - er, er * 2, er * 2); }
-      }
+      if (!blink && cat.length) { var eye = cat[catEye]; if (eye) { var er = sc * 5; ctx.globalAlpha = 0.45 * CA; ctx.drawImage(SPR[4], eye.x - er, eye.y - er, er * 2, er * 2); } }
     }
 
     function frame(now) {
