@@ -2006,7 +2006,7 @@ a, button { cursor: pointer; }
           var ta2 = -1.0 * fo, ca = Math.cos(ta2), sa = Math.sin(ta2);                              // toes hang loose while the paw is in the air
           J = [hx, hy, k[0], k[1], k[2], k[3], px, py, px + (-9 * ca - 1 * sa), Math.min(GY - 1, py + (-9 * sa + 1 * ca))];
         } else {                                                                                     // shoulder, elbow (back), wrist, paw pad, toes
-          var fa = -1.35 * fo, cf = Math.cos(fa), sf = Math.sin(fa);                                 // the paw folds back at the wrist as it lifts
+          var fa = -1.15 * fo, cf = Math.cos(fa), sf = Math.sin(fa);                                 // the paw folds back at the wrist as it lifts
           var v1x = -3 * cf - 8 * sf, v1y = -3 * sf + 8 * cf, v2x = -6 * cf - 2 * sf, v2y = -6 * sf + 2 * cf;
           var low = Math.max(v1y, v1y + v2y);
           var e2 = two(hx, hy, px + 2 - 4 * fo, py - low - 1, L.l1, L.l2, 0);
@@ -2031,9 +2031,13 @@ a, button { cursor: pointer; }
           + (i >= 6 ? 0.09 * Math.sin(t * 0.63 + 2) : 0)                                            // the tip curls and uncurls
           + (i > 5 ? fl * 0.14 : 0);
         var target = parent + lerp(TAIL_UP[i], TAIL_SIT[i], s) + wave;
-        var kk = 120 - 80 * u, cc = Math.sqrt(kk) * 1.1;                                            // softer toward the tip, so it lags and overshoots
+        var kk = 120 - 70 * u, cc = Math.sqrt(kk) * 1.5;                                            // softer toward the tip, so it lags and overshoots a little
         if (!dt) { ta[i] = target; tv[i] = 0; }
-        else { tv[i] += (wrapA(target - ta[i]) * kk - tv[i] * cc) * dt; ta[i] += tv[i] * dt; }
+        else {
+          tv[i] += (wrapA(target - ta[i]) * kk - tv[i] * cc) * dt; ta[i] += tv[i] * dt;
+          var rel = wrapA(ta[i] - parent), lim = 0.42;                                                // a tail bends smoothly: no joint folds sharply on its neighbour
+          if (i && Math.abs(rel) > lim) { ta[i] = parent + Math.sign(rel) * lim; tv[i] *= 0.5; }
+        }
         parent = ta[i];
         var ex = bx + Math.cos(ta[i]) * TL, ey = Math.min(GY - 5, by + Math.sin(ta[i]) * TL);     // rests on the floor, never through it
         seg(tailB[i], bx, by, ex, ey); bx = ex; by = ey; tailJ.push(bx, by);
@@ -2043,10 +2047,23 @@ a, button { cursor: pointer; }
     var bodyShape, neckShape, headShapes;
     function buildShapes() {
       function ell(x, y, rx, ry) { var p = new Path2D(); p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); return p; }
-      bodyShape = new Path2D("M54 78 C68 82 80 86 98 87 C140 88 180 86 206 87 C228 88 242 96 245 110 C248 126 243 142 232 151 C222 159 208 160 196 157 C178 154 160 156 140 158 C122 160 104 160 92 157 C74 153 62 143 58 128 C55 114 52 96 54 78 Z");
+      bodyShape = new Path2D("M54 78 C66 82 78 84 94 84 C112 84 128 90 150 91 C172 92 192 86 210 86 C232 87 246 98 247 114 C248 130 240 146 228 154 C220 158 212 158 206 154 C196 148 184 146 170 148 C154 150 140 156 124 161 C108 165 92 163 80 155 C66 146 58 132 57 118 C55 104 52 92 54 78 Z");   // deep chest, tucked waist, round haunch
       neckShape = new Path2D("M40 76 C54 72 66 78 72 92 C76 106 72 120 62 126 L42 120 Z");
       headShapes = [ell(33, 93, 29, 22), ell(13, 103, 13, 10), new Path2D("M20 82 Q25 66 30 61 Q35 68 40 78 Z"), new Path2D("M42 78 Q47 64 51 59 Q57 67 60 82 Z")];
     }
+    function crAt(J, s, out) {                                                                     // a point and direction on the smooth curve through a joint chain
+      var n = J.length / 2 - 1; s = Math.max(0, Math.min(n, s));
+      var i = Math.min(n - 1, Math.floor(s)), u = s - i, i0 = Math.max(0, i - 1), i3 = Math.min(n, i + 2);
+      for (var k = 0; k < 2; k++) {
+        var p0 = J[i0 * 2 + k], p1 = J[i * 2 + k], p2 = J[(i + 1) * 2 + k], p3 = J[i3 * 2 + k];
+        var a = -p0 + 3 * p1 - 3 * p2 + p3, b = 2 * p0 - 5 * p1 + 4 * p2 - p3, c = -p0 + p2;
+        out[k] = 0.5 * (2 * p1 + c * u + b * u * u + a * u * u * u); out[k + 2] = 0.5 * (c + 2 * b * u + 3 * a * u * u);
+      }
+      var l = Math.hypot(out[2], out[3]) || 1; out[2] /= l; out[3] /= l; return out;
+    }
+    function tailW(s) { var i = Math.min(TN - 1, Math.floor(s)), j = Math.min(TN - 1, i + 1), u = s - Math.floor(s); return (TW[i] + (TW[j] - TW[i]) * u) * (s > TN - 1.2 ? 1 - 0.4 * (s - TN + 1.2) / 1.2 : 1); }
+    var crT = [0, 0, 0, 0];
+    function tailFill(g, J) { for (var s = 0; s <= TN; s += 0.08) { crAt(J, s, crT); g.beginPath(); g.arc(crT[0], crT[1], tailW(s) / 2, 0, Math.PI * 2); g.fill(); } }
     function strokeChain(g, J, Wd) { for (var q = 2; q < J.length; q += 2) { g.lineWidth = Wd[q / 2 - 1]; g.beginPath(); g.moveTo(J[q - 2], J[q - 1]); g.lineTo(J[q], J[q + 1]); g.stroke(); } }
     function restPose() {
       BN.forEach(function (b) { b.a0 = 0; b.s0x = b.s0y = 0; b.c = 1; b.s = 0; });
@@ -2066,15 +2083,15 @@ a, button { cursor: pointer; }
       g.fill(bodyShape); g.fill(neckShape); headShapes.forEach(function (p) { g.fill(p); });
       strokeChain(g, legJ[0], LEGS[0].w.slice(1).map(function (v, i) { return (LEGS[0].w[i] + v) / 2; }));
       strokeChain(g, legJ[1], LEGS[1].w.slice(1).map(function (v, i) { return (LEGS[1].w[i] + v) / 2; }));
-      strokeChain(g, tailJ, TW);
+      tailFill(g, tailJ);
       var fg = layer();                                                                              // the far legs, seen behind the body
       strokeChain(fg, legJ[2], LEGS[2].w.slice(1).map(function (v, i) { return (LEGS[2].w[i] + v) / 2; }));
       strokeChain(fg, legJ[3], LEGS[3].w.slice(1).map(function (v, i) { return (LEGS[3].w[i] + v) / 2; }));
       var bg = layer(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.filter = "blur(9px)"; bg.drawImage(g.canvas, 0, 0);
-      var dg = layer(); dg.lineWidth = 1.3;                                                          // muscle and feature lines
-      ["M84 94 Q96 104 100 126", "M120 112 Q160 124 196 118", "M212 100 Q200 122 204 146", "M29 68 L32 78", "M50 66 L52 78", "M8 108 Q14 111 22 109", "M16 86 Q24 82 32 86"].forEach(function (d) { dg.stroke(new Path2D(d)); });
-      var M = g.getImageData(0, 0, w, h).data, B = bg.getImageData(0, 0, w, h).data, D = dg.getImageData(0, 0, w, h).data, FG = fg.getImageData(0, 0, w, h).data;
+      // (face and muscle lines are laid down as evenly spaced dots below)
+      var M = g.getImageData(0, 0, w, h).data, B = bg.getImageData(0, 0, w, h).data, FG = fg.getImageData(0, 0, w, h).data;
       var nearSet = BODY.concat(legB[0], legB[1], tailB), farSet = legB[2].concat(legB[3]);
+      var tailRest = []; for (var ts = 0; ts <= TN + 1e-6; ts += 0.02) { crAt(tailJ, ts, crT); tailRest.push(crT[0], crT[1], crT[2], crT[3]); }
       function segD(b, x, y) {                                                                       // distance to a bone, in units of its thickness
         var ex = b.s0x + Math.cos(b.a0) * b.len, ey = b.s0y + Math.sin(b.a0) * b.len, dx = ex - b.s0x, dy = ey - b.s0y, l2 = dx * dx + dy * dy || 1;
         var u = Math.max(0, Math.min(1, ((x - b.s0x) * dx + (y - b.s0y) * dy) / l2));
@@ -2083,7 +2100,7 @@ a, button { cursor: pointer; }
       var hit = document.createElement("canvas").getContext("2d");
       hit.lineWidth = 6;
       function inside(paths, x, y) { for (var i = 0; i < paths.length; i++) if (hit.isPointInPath(paths[i], x, y) || hit.isPointInStroke(paths[i], x, y)) return true; return false; }   // edge dots count as inside
-      function legWeight(L, y) { return Math.max(0, Math.min(1, (y - L.sock[1]) / ((L.hind ? 156 : 158) - L.sock[1]))); }
+      function legWeight(L, y) { return Math.max(0, Math.min(1, (y - L.sock[1]) / ((L.hind ? 154 : 161) - L.sock[1]))); }
       function bind(c, set) {                                                                        // nearest one or two bones; blended across joints
         var iH = BN.indexOf(bH), iN = BN.indexOf(bN);
         if (c.k === 3 || c.k === 1 || inside(headShapes, c.hx, c.hy)) { c.b1 = c.b2 = iH; c.w = 1; return; }
@@ -2097,7 +2114,7 @@ a, button { cursor: pointer; }
             if (dsy < 0 && dd < 30) { c.b2 = BN.indexOf(legB[l][0]); c.w = 1 - 0.32 * (1 - dd / 30); }   // the shoulder blade or hip bone swings with its leg
           }
           for (var l = 0; l < 2; l++) {                                                              // the thigh and shoulder muscle: follows the leg more the lower it is
-            var L = LEGS[l], hz = 1 - Math.max(0, Math.abs(c.hx - L.sock[0]) - L.w[0] * 0.55) / (L.w[0] * 0.6);   // full weight over the leg's width, fading beyond it
+            var L = LEGS[l], core = L.hind && c.hx < L.sock[0] ? 0.95 : 0.55, hz = 1 - Math.max(0, Math.abs(c.hx - L.sock[0]) - L.w[0] * core) / (L.w[0] * 0.6);   // full weight over the leg's width, fading beyond it
             var wt = legWeight(L, c.hy) * Math.max(0, Math.min(1, hz));
             if (wt > 0) {                                                                            // blended across the elbow or knee exactly as the leg below it is
               var la = legB[l][0], lb = legB[l][1], da = segD(la, c.hx, c.hy), db = segD(lb, c.hx, c.hy);
@@ -2106,39 +2123,70 @@ a, button { cursor: pointer; }
             }
           }
           return;
-        } else if (set !== farSet) set = legB[0].concat(legB[1], tailB, [bH]);
+        } else if (set !== farSet) {
+          set = legB[0].concat(legB[1], tailB, [bH]);
+          var bt = 1e9, bl = 1e9, ti = -1;
+          for (var k2 = 0; k2 < set.length; k2++) { var dk2 = segD(set[k2], c.hx, c.hy); if (tailB.indexOf(set[k2]) >= 0) { if (dk2 < bt) bt = dk2; } else if (dk2 < bl) bl = dk2; }
+          if (bt < bl) {                                                                             // nearest the tail: ride the smooth curve, not a single bone
+            var bd = 1e9; for (var q2 = 0; q2 < tailRest.length; q2 += 4) { var dq = Math.hypot(c.hx - tailRest[q2], c.hy - tailRest[q2 + 1]); if (dq < bd) { bd = dq; ti = q2; } }
+            c.tl = 1; c.ts = ti / 4 * 0.02; c.tn = (c.hx - tailRest[ti]) * -tailRest[ti + 3] + (c.hy - tailRest[ti + 1]) * tailRest[ti + 2]; c.ta = (c.hx - tailRest[ti]) * tailRest[ti + 2] + (c.hy - tailRest[ti + 1]) * tailRest[ti + 3];
+            c.b1 = c.b2 = BN.indexOf(tailB[Math.min(TN - 1, Math.floor(c.ts))]); c.w = 1; return;
+          }
+        }
         var d1 = 1e9, d2 = 1e9, i1 = 0, i2 = 0;
         for (var i = 0; i < set.length; i++) { var d = segD(set[i], c.hx, c.hy); if (d < d1) { d2 = d1; i2 = i1; d1 = d; i1 = i; } else if (d < d2) { d2 = d; i2 = i; } }
         if (set.length < 2) { i2 = i1; }
+        var lb = set[i1], chain = null; for (var l3 = 0; l3 < 4; l3++) if (legB[l3].indexOf(lb) >= 0) chain = legB[l3];
+        if (chain) {                                                                                 // a leg blends only with the next bone along it, by distance from that joint
+          var k3 = chain.indexOf(lb), cx3 = Math.cos(lb.a0), cy3 = Math.sin(lb.a0), u3 = ((c.hx - lb.s0x) * cx3 + (c.hy - lb.s0y) * cy3) / lb.len;
+          var nb = u3 < 0.5 ? chain[k3 - 1] : chain[k3 + 1], dj3 = Math.max(0, u3 < 0.5 ? u3 : 1 - u3) * lb.len;
+          c.b1 = BN.indexOf(lb); c.b2 = nb ? BN.indexOf(nb) : c.b1; c.w = nb ? 0.5 + 0.5 * Math.min(1, dj3 / 9) : 1; return;
+        }
         c.b1 = BN.indexOf(set[i1]); c.b2 = BN.indexOf(set[i2]); c.w = d2 - d1 < 0.6 ? 0.5 + 0.5 * (d2 - d1) / 0.6 : 1;
       }
       function add(x, y, b, k, set) {
         var c = { hx: x, hy: y, b: b, k: k, x: -1, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, tw: Math.random() * 6.28, ear: (y < 80 && x > 41 && x < 62) ? 1 : 0, far: set === farSet ? 1 : 0 };
         bind(c, set); cat.push(c);
       }
+      function grid(data, y0, y1, n, wt) {                                                         // jittered grid: even spacing, no clumps or holes
+        var area = 0, x, y, i, cand = [], sum = 0;
+        for (y = y0 * S | 0; y < y1 * S; y++) for (x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= 128) area++;
+        var sp = Math.sqrt(area / (S * S) / (n * 1.6));
+        for (var gy = y0; gy < y1; gy += sp) for (var gx = 0; gx < CW; gx += sp) {
+          x = gx + sp * (0.5 + (Math.random() - 0.5) * 0.7); y = gy + sp * (0.5 + (Math.random() - 0.5) * 0.7);
+          if (y >= y1) continue; i = ((y * S | 0) * w + (x * S | 0)) * 4; if (data[i + 3] < 128) continue;
+          var p = wt(x, y, i); if (p > 0) { cand.push(x, y, p); sum += p; }
+        }
+        var out = [], k = n / (sum || 1);
+        for (var j = 0; j < cand.length; j += 3) if (Math.random() < cand[j + 2] * k) out.push(cand[j], cand[j + 1]);
+        return out;
+      }
+      function rim(i) { return Math.min(1, (1 - B[i + 3] / 255) * 2.3); }
       cat = [];
-      var N = mobile ? 2700 : 3400, tries = 0;
-      while (cat.length < N && tries++ < N * 60) {
-        var x = Math.random() * CW, y = Math.random() * GY, i = ((y * S | 0) * w + (x * S | 0)) * 4;
-        if (M[i + 3] < 128) continue;
-        var e = Math.min(1, (1 - B[i + 3] / 255) * 2.3), top = Math.max(0, Math.min(1, (140 - y) / 50));   // rim light, and light from above
-        if (Math.random() > 0.4 + 0.5 * e * e + 0.2 * top) continue;
-        add(x, y, Math.min(1, 0.3 + 0.6 * e + 0.2 * top), 0, nearSet);
+      var N = mobile ? 2700 : 3400;
+      var P = grid(M, 0, GY, N, function (x, y, i) { var e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)); return 0.35 + 0.5 * e * e + 0.2 * top; });
+      for (var pi = 0; pi < P.length; pi += 2) {
+        var x = P[pi], y = P[pi + 1], i = ((y * S | 0) * w + (x * S | 0)) * 4, e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)), low = Math.max(0, Math.min(1, (y - 140) / 22));
+        add(x, y, Math.max(0.22, Math.min(1, 0.3 + 0.6 * e + 0.2 * top - 0.12 * low * (1 - e))), 0, nearSet);   // lit from above, rim-lit, the underside in shadow
       }
-      for (tries = 0; tries < N * 5; tries++) {
-        var x2 = Math.random() * CW, y2 = Math.random() * GY, j = ((y2 * S | 0) * w + (x2 * S | 0)) * 4;
-        if (D[j + 3] > 140 && M[j + 3] > 128 && Math.random() < 0.5) add(x2, y2, 0.75, 0, nearSet);
+      function curve(c, b, k) {                                                                      // evenly spaced dots along a quadratic curve
+        var L = Math.hypot(c[2] - c[0], c[3] - c[1]) + Math.hypot(c[4] - c[2], c[5] - c[3]), n = Math.max(2, Math.round(L / 1.15));
+        for (var j = 0; j <= n; j++) { var u = j / n, v = 1 - u; add(v * v * c[0] + 2 * u * v * c[2] + u * u * c[4], v * v * c[1] + 2 * u * v * c[3] + u * u * c[5], b, k, nearSet); }
       }
-      var nf = 0; for (tries = 0; nf < (mobile ? 520 : 640) && tries < 80000; tries++) {
-        var x3 = Math.random() * CW, y3 = 95 + Math.random() * 105, q = ((y3 * S | 0) * w + (x3 * S | 0)) * 4;
-        if (FG[q + 3] > 128) { add(x3, y3, 0.4 + Math.random() * 0.15, 0, farSet); nf++; }
-      }
+      [[15, 90, 22, 84.5, 29, 89, 0.95], [15, 90, 22, 93.5, 29, 89, 0.75],                            // eye: upper and lower lid
+       [1.5, 98.5, 4.5, 97.8, 7.5, 98.5, 1], [1.5, 98.5, 3, 100.5, 4.5, 102, 1], [7.5, 98.5, 6, 100.5, 4.5, 102, 1],   // nose
+       [4.5, 102, 4.8, 104, 5.5, 106, 0.75], [5.5, 106, 9, 109.5, 14, 108, 0.7], [5.5, 106, 3.5, 108, 2, 107.5, 0.6],   // mouth
+       [6, 111, 24, 118, 44, 112, 0.5], [14, 86, 22, 81, 31, 85, 0.55],                               // jaw and brow
+       [20, 82, 24, 70, 30, 61, 0.85], [30, 61, 36, 69, 40, 78, 0.85], [25, 78, 27, 70, 30, 66, 0.55], // near ear, and its inner fold
+       [42, 78, 46, 66, 51, 59, 0.7], [51, 59, 56, 67, 60, 81, 0.7], [47, 76, 49, 69, 51, 65, 0.45]    // far ear
+      ].forEach(function (c) { curve(c, c[6], 1); });
+      [[76, 90, 100, 100, 100, 138], [208, 94, 188, 118, 200, 146], [128, 150, 156, 141, 188, 144]].forEach(function (c) { curve(c, 0.45, 0); });   // shoulder, thigh and belly lines
+      var PF = grid(FG, 95, GY, mobile ? 520 : 640, function () { return 1; });
+      for (pi = 0; pi < PF.length; pi += 2) add(PF[pi], PF[pi + 1], 0.26 + Math.random() * 0.1, 0, farSet);   // the far legs sit in shadow, behind
       var lg = layer(); strokeChain(lg, legJ[0], LEGS[0].w.slice(1)); strokeChain(lg, legJ[1], LEGS[1].w.slice(1));
-      var LG = lg.getImageData(0, 0, w, h).data, nl = 0;
-      for (tries = 0; nl < (mobile ? 320 : 420) && tries < 80000; tries++) {
-        var x4 = Math.random() * CW, y4 = 140 + Math.random() * 60, q4 = ((y4 * S | 0) * w + (x4 * S | 0)) * 4;
-        if (LG[q4 + 3] > 128 && !inside([bodyShape], x4, y4)) { add(x4, y4, 0.5 + Math.random() * 0.3, 0, nearSet); nl++; }
-      }
+      var LG = lg.getImageData(0, 0, w, h).data;
+      var PL = grid(LG, 140, GY, mobile ? 320 : 420, function (x, y) { return inside([bodyShape], x, y) ? 0 : 1; });
+      for (pi = 0; pi < PL.length; pi += 2) add(PL[pi], PL[pi + 1], 0.5 + Math.random() * 0.3, 0, nearSet);
       catEye = cat.length;
       for (var qq = 0; qq < 14; qq++) { var a = Math.random() * 6.28, rr = Math.random() * 3; add(22 + Math.cos(a) * rr * 1.6, 90 + Math.sin(a) * rr * 0.6, 1, 3, nearSet); }   // the eye
       add(4, 100, 1, 1, nearSet); add(5, 102, 1, 1, nearSet); add(6, 101, 1, 1, nearSet);           // the nose
@@ -2200,7 +2248,25 @@ a, button { cursor: pointer; }
     }
 
     var tmpA = [0, 0], tmpB = [0, 0], tmpC = [0, 0];
+    var txtR = [], txtAt = -1e9;                                                                  // where the page's text and buttons sit: the cat passes behind them, dimmed
+    function textRects(now) {
+      if (now - txtAt < 300) return; txtAt = now; txtR = [];
+      var rg = document.createRange();                                                              // tight boxes around the words themselves, line by line
+      document.querySelectorAll(".greet, .name, .role, .lede, .where, .mailbtn, .navcard .nc-title, .navcard .nc-hint, .navcard .nc-idx").forEach(function (el) {
+        rg.selectNodeContents(el); var rs = el.classList.contains("mailbtn") ? [el.getBoundingClientRect()] : rg.getClientRects();
+        for (var i = 0; i < rs.length; i++) { var r = rs[i]; if (r.width && r.bottom > 0 && r.top < H) txtR.push(r.left, r.top, r.right, r.bottom); }
+      });
+    }
+    function behindText(x, y) {
+      var k = 1;
+      for (var i = 0; i < txtR.length; i += 4) {
+        var dx = Math.max(txtR[i] - x, 0, x - txtR[i + 2]), dy = Math.max(txtR[i + 1] - y, 0, y - txtR[i + 3]), d = Math.max(dx, dy);
+        if (d < 14) k = Math.min(k, 0.14 + 0.86 * d / 14);
+      }
+      return k;
+    }
     function drawCat(now, t, camX, hor) {
+      textRects(now);
       var dt = Math.max(0, Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0)); lastNow = now;
       stepWalk(now, dt);
       var CA = window.__catAlpha == null ? 1 : window.__catAlpha; if (CA < 0.01) return;
@@ -2253,16 +2319,19 @@ a, button { cursor: pointer; }
       ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = Math.min(1, age / 1.2) * CA;   // the body and near legs cover the tops of the far legs
       ctx.translate(ox, oy); ctx.scale(sc * fv, sc); ctx.translate(-CX, -GY);
       ctx.fillStyle = ctx.strokeStyle = "#000"; ctx.lineCap = "round";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.95)"; ctx.shadowBlur = Math.max(6, 12 * sc);                 // a soft dark halo keeps the outline clean against the floor
       ctx.save(); ctx.translate(0, (BF.hF + BF.hH) / 2); under(bL, [bodyShape]); ctx.restore(); under(bN, [neckShape]); under(bH, headShapes);
-      strokeChain(ctx, legJ[0], LEGS[0].w.slice(1)); strokeChain(ctx, legJ[1], LEGS[1].w.slice(1));
-      strokeChain(ctx, tailJ, TW);
+      tailFill(ctx, tailJ); ctx.shadowBlur = 0;
+      var gap = function (v) { return v + 4; };                                                      // each near leg edged in dark, so it reads in front of the far one
+      strokeChain(ctx, legJ[0], LEGS[0].w.slice(1).map(gap)); strokeChain(ctx, legJ[1], LEGS[1].w.slice(1).map(gap));
       ctx.restore(); ctx.globalCompositeOperation = "lighter";
       dots(catFar, cat.length);
       function dots(from, to) { for (var i = from; i < to; i++) {
         var c = cat[i], hx = c.hx, hy = c.hy;
         if (c.ear) { var ex = hx - 51, ey = hy - 80; hx = 51 + ex * earC - ey * earS; hy = 80 + ex * earS + ey * earC; }   // the back ear twitches
         xf(BN[c.b1], hx, hy, tmpA); var tx = tmpA[0], ty = tmpA[1];
-        if (c.w < 1) {
+        if (c.tl) { crAt(tailJ, c.ts, crT); tx = crT[0] - crT[3] * c.tn + crT[2] * c.ta; ty = crT[1] + crT[2] * c.tn + crT[3] * c.ta; }
+        else if (c.w < 1) {
           xf(BN[c.b2], hx, hy, tmpB);
           if (c.b3 != null && c.lw < 1) { xf(BN[c.b3], hx, hy, tmpC); tmpB[0] = tmpB[0] * c.lw + tmpC[0] * (1 - c.lw); tmpB[1] = tmpB[1] * c.lw + tmpC[1] * (1 - c.lw); }
           tx = tx * c.w + tmpB[0] * (1 - c.w); ty = ty * c.w + tmpB[1] * (1 - c.w);
@@ -2282,13 +2351,14 @@ a, button { cursor: pointer; }
         }
         c.x = sx + c.ox; c.y = sy + c.oy;
         var drift = Math.min(1, Math.hypot(c.ox, c.oy) / 40);
-        var a = c.k === 3 ? (blink ? 0 : 1) : Math.min(1, c.b * (0.8 + 0.2 * Math.sin(t * 2.2 + c.tw)) + drift * 0.3);
+        var a = c.k === 3 ? (blink ? 0 : 1) : Math.min(1, c.b * (0.92 + 0.08 * Math.sin(t * 2.2 + c.tw)) + drift * 0.3);
         var rd = Math.max(1, sc * (c.k === 3 ? 1.3 : 0.8)) * (0.85 + c.b * 0.6);
-        ctx.globalAlpha = Math.min(1, a * 1.25 + 0.08) * CA;
+        var tk = behindText(c.x, c.y); a *= tk;
+        ctx.globalAlpha = Math.min(1, a * 1.25 + 0.08 * tk) * CA;
         ctx.drawImage(SPR[0], c.x - rd * 2, c.y - rd * 2, rd * 4, rd * 4);
-        if (i % 2 === 0) {                                                                          // faint reflection in the floor
+        if (i % 3 === 0) {                                                                          // faint reflection in the floor
           var ry = oy + (oy - c.y) * 0.8;
-          if (ry < H + 10) { ctx.globalAlpha = CA * a * 0.13 * Math.max(0, 1 - (ry - oy) / (TOP * sc * 0.55)); ctx.drawImage(SPR[2], c.x - rd * 2.4, ry - rd * 2.4, rd * 4.8, rd * 4.8); }
+          if (ry < H + 10) { ctx.globalAlpha = CA * a * 0.09 * Math.max(0, 1 - (ry - oy) / (TOP * sc * 0.55)); ctx.drawImage(SPR[2], c.x - rd * 2.4, ry - rd * 2.4, rd * 4.8, rd * 4.8); }
         }
       } }
       if (!blink && cat.length) { var eye = cat[catEye]; if (eye) { var er = sc * 5; ctx.globalAlpha = 0.45 * CA; ctx.drawImage(SPR[4], eye.x - er, eye.y - er, er * 2, er * 2); } }
@@ -2318,8 +2388,8 @@ a, button { cursor: pointer; }
         var lift = Math.max(0, h) * 2.2;                                 // crests glow brighter
         var a = Math.min(1, (0.3 + 0.95 * fog) * tw + lift);
         var blur = z < 2.1 ? 2 : z < 2.9 ? 1 : 0;                         // only the nearest rows go soft
-        var r = Math.max(1.3, F * 0.019 / z) * (1 + blur * 0.4);
-        ctx.globalAlpha = a;
+        var r = Math.max(1.3, F * 0.019 / z) * (1 + blur * 0.12);
+        ctx.globalAlpha = a * (blur ? 0.4 : 1);                         // near floor dots stay quiet so the cat leads
         ctx.drawImage(SPR[blur], sx - r * 2, sy - r * 2, r * 4, r * 4);
       }
       drawCat(now, t, camX, hor);
@@ -2328,9 +2398,9 @@ a, button { cursor: pointer; }
         var o = motes[m];
         if (!still) { o.y -= o.v; if (o.y < -3.6) { o.y = 0.2; o.x = (Math.random() - 0.5) * 24; o.z = 2 + Math.random() * 24; } }
         var mx = W / 2 + (o.x - camX * 1.3) * F / o.z, my = hor + (CAM + o.y) * F / o.z;
-        var mr = Math.max(1, F * 0.012 / o.z) * (o.z < 5 ? 2.4 : 1);
-        ctx.globalAlpha = Math.min(0.7, 0.15 + 3 / o.z) * (0.6 + 0.4 * Math.sin(t * 1.7 + o.x));
-        ctx.drawImage(SPR[o.z < 5 ? 4 : 1], mx - mr * 2, my - mr * 2, mr * 4, mr * 4);
+        var mr = Math.max(1, F * 0.012 / o.z) * (o.z < 5 ? 1.3 : 1);
+        ctx.globalAlpha = Math.min(0.35, 0.08 + 1.5 / o.z) * (0.6 + 0.4 * Math.sin(t * 1.7 + o.x));
+        ctx.drawImage(SPR[o.z < 5 ? 2 : 1], mx - mr * 2, my - mr * 2, mr * 4, mr * 4);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
       ripples = ripples.filter(function (rp) { return now - rp.t < 3200; });
