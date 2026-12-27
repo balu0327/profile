@@ -594,7 +594,7 @@ a, button { cursor: pointer; }
   .navcard { padding: 12px 2px; grid-template-columns: 30px 1fr auto 16px; }
   .navcard .nc-hint { display: none; }
   .navbtns { max-width: none; }
-  .id .explore { margin-top: 50svh; }        /* first screen: you and the cat; the index waits below */
+  .id .explore { margin-top: 50svh; }        /* first screen: the intro; the index waits below */
   .lede { max-width: 30ch; }
 }
 </style>
@@ -1655,7 +1655,7 @@ a, button { cursor: pointer; }
 <script>
   // One-page behaviour: cards and keys 1-4 unlock and scroll to their section; each section plays its
   // effect as it arrives (radar scan + skill tiles, the timeline signal); a dock with the active section
-  // and a progress bar appears once you leave the hero; the cat fades and the floor dims as you scroll;
+  // and a progress bar appears once you leave the hero; the floor dims as you scroll;
   // a live Bengaluru clock; a cursor ring that grows over things you can click; magnetic links.
   (function () {
     var root = document.documentElement, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1735,14 +1735,13 @@ a, button { cursor: pointer; }
     var hero = document.getElementById("top");
     new IntersectionObserver(function (es) { if (es[0].isIntersecting) links.forEach(function (a) { a.classList.remove("on"); }); }, { rootMargin: "-50% 0px -50% 0px" }).observe(hero);
 
-    // scroll: dock, progress, cat fade, floor dim
+    // scroll: dock, progress, floor dim
     var field = null, bar = document.querySelector(".dock-bar b"), ticking = false;
     function onScroll() {
       ticking = false;
       var y = scrollY, H = innerHeight, max = Math.max(1, root.scrollHeight - H);
       root.classList.toggle("scrolled", y > H * 0.55);
       if (bar) bar.style.setProperty("--p", (y / max).toFixed(4));
-      window.__catAlpha = Math.max(0, 1 - y / (H * 0.7));
       field = field || document.getElementById("field");
       if (field) field.style.opacity = (1 - 0.6 * Math.min(1, y / H)).toFixed(3);
     }
@@ -1902,505 +1901,6 @@ a, button { cursor: pointer; }
       if ((window.scrollY || 0) > 60) return; var r = cueLine.getBoundingClientRect(); if (r.width || r.height) addRipple(r.left + r.width / 2, r.bottom + 8, 0.45);
     });
 
-    // ---- the cat: an original cat made of glowing dots, built on a skeleton.
-    //      Bones: pelvis, lumbar and thoracic spine, neck, head, four legs of four bones each, and a
-    //      ten-bone tail. Every dot is sampled once from one continuous silhouette (body, legs and tail
-    //      together) and bound to its nearest one or two bones, so the body bends as one piece and the
-    //      proportions never change. Legs are solved so paws stay planted; the tail is a damped spring
-    //      chain; the head balances itself. Proportions and gait follow Muybridge's photographs of a
-    //      walking cat (Animal Locomotion, plate 716, 1887). States: walk, stand, sit, idle. ----
-    var CW = 290, CX = 134, GY = 200, TOP = 140, cat = [], catFar = 0, catT0 = 0, catLanded = false, catEye = 0, catPos = { wx: 0, z: 6, sc: 1 };
-    var ptr = { x: -9999, y: -9999, t: 0 }, blinkAt = 0, twitchAt = 0;
-    addEventListener("pointermove", function (e) { ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = performance.now(); }, { passive: true });
-    document.addEventListener("pointerleave", function () { ptr.x = ptr.y = -9999; });
-    addEventListener("pointerdown", function (e) {
-      for (var i = 0; i < cat.length; i++) {
-        var c = cat[i], dx = c.x - e.clientX, dy = c.y - e.clientY, d = Math.hypot(dx, dy) || 1;
-        if (d < 260) { var f = 16 * (1 - d / 260); c.vx += dx / d * f + (Math.random() - 0.5) * 4; c.vy += dy / d * f + (Math.random() - 0.5) * 4; }
-      }
-    }, { passive: true });
-
-    // ---------- skeleton ----------
-    var BN = [];
-    function bone(r) { var b = { s0x: 0, s0y: 0, a0: 0, x: 0, y: 0, a: 0, c: 1, s: 0, r: r, len: 0 }; BN.push(b); return b; }
-    function setB(b, x, y, a, len) { b.x = x; b.y = y; b.a = a; b.len = len; var d = a - b.a0; b.c = Math.cos(d); b.s = Math.sin(d); }
-    function xf(b, X, Y, out) { var dx = X - b.s0x, dy = Y - b.s0y; out[0] = b.x + dx * b.c - dy * b.s; out[1] = b.y + dx * b.s + dy * b.c; }
-    function freeze(list) { list.forEach(function (b) { b.s0x = b.x; b.s0y = b.y; b.a0 = b.a; b.c = 1; b.s = 0; }); }
-    function wrapA(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
-    function lerp(a, b, t) { return a + (b - a) * t; }
-
-    // rest landmarks (cat faces left, floor at GY): hip, lumbar, withers, skull base, nose, tail root
-    var Pv0 = [198.6, 104], L0 = [158.2, 100], W0 = [84, 100], N0 = [56, 92], NO0 = [6, 101], T00 = [213.7, 100];   // the torso is short and compact, shoulder to hip about 1.5 times its depth
-    function dist(a, b) { return Math.hypot(b[0] - a[0], b[1] - a[1]); } function ang(a, b) { return Math.atan2(b[1] - a[1], b[0] - a[0]); }
-    var lenL = dist(Pv0, L0), aL0 = ang(Pv0, L0), lenT = dist(L0, W0), aT0 = ang(L0, W0), lenN = dist(W0, N0), aN0 = ang(W0, N0), lenH = dist(N0, NO0), aH0 = ang(N0, NO0), lenP = dist(Pv0, T00), aP0 = ang(Pv0, T00);
-    var bP = bone(24), bL = bone(30), bT = bone(30), bN = bone(16), bH = bone(22), BODY = [bP, bL, bT, bN, bH];
-
-    // gait: lateral-sequence walk; each paw is down 62% of the stride
-    var T = 1.3, DUTY = 0.62, STR = 58, V = STR / (DUTY * T);
-    var LEGS = [   // socket at rest, bone lengths, widths at hip/knee/hock/heel/toe, phase, paw lift
-      { sock: [202, 114], rx: 202, l1: 38, l2: 36, w: [30, 16, 10.5, 9, 8], off: 0, hind: 1, near: 1, lift: 10 },
-      { sock: [88, 120], rx: 89, l1: 34, l2: 46, w: [27, 15, 12, 11, 10], off: 0.25, hind: 0, near: 1, lift: 12 },
-      { sock: [210, 112], rx: 213, l1: 38, l2: 36, w: [25, 14, 9.5, 8, 7], off: 0.5, hind: 1, near: 0, lift: 10 },
-      { sock: [97, 118], rx: 101, l1: 34, l2: 48, w: [23, 13, 10.5, 9.5, 9], off: 0.75, hind: 0, near: 0, lift: 12 }
-    ];
-    var legB = LEGS.map(function (L) { return [bone(L.w[0] / 2 + 2), bone(L.w[1] / 2 + 2), bone(L.w[2] / 2 + 2), bone(L.w[3] / 2 + 2)]; });
-    var legJ = [[], [], [], []];
-    var TN = 10, TL = 7.6, TW = [17, 16, 15.5, 15, 14.5, 14, 13.5, 13, 12, 11];
-    var tailB = []; for (var ti = 0; ti < TN; ti++) tailB.push(bone(TW[ti] / 2 + 2));
-    var tailJ = [], ta = [], tv = [], flickAt = 0;
-    // tail shapes, each bone relative to the one before: a question mark when up, wrapped round the paws when sitting
-    var TAIL_UP = [-0.45, -0.16, -0.12, -0.1, -0.08, -0.06, -0.14, -0.22, -0.26, -0.24];   // leans back from the rump, curves up, tip hooks forward
-    var TAIL_SIT = [1.27, 0.45, 0.45, 0.45, 0.42, 0.02, 0.0, 0.0, -0.18, -0.24];
-
-    var SIT = { px: 195.2, py: 166, aL: aL0 + 0.68, fT: 0.05, pel: -0.3, nb: -0.18, hd: 0.04 };   // upright and compact
-    var Q = { px: 0, py: 0, aL: 0, fT: 0, pel: 0, nb: 0, hd: 0 };
-    function pose(q) {                                                                               // spine forward kinematics
-      setB(bL, q.px, q.py, q.aL, lenL);
-      setB(bP, q.px, q.py, aP0 + (q.aL - aL0) + q.pel, lenP);
-      var lx = q.px + Math.cos(q.aL) * lenL, ly = q.py + Math.sin(q.aL) * lenL, aT = q.aL + (aT0 - aL0) + q.fT;
-      setB(bT, lx, ly, aT, lenT);
-      var wx = lx + Math.cos(aT) * lenT, wy = ly + Math.sin(aT) * lenT, aN = aT + (aN0 - aT0) + q.nb;
-      setB(bN, wx, wy, aN, lenN);
-      setB(bH, wx + Math.cos(aN) * lenN, wy + Math.sin(aN) * lenN, aH0 + q.hd, lenH);
-    }
-    function two(hx, hy, tx, ty, l1, l2, fwd) {                                                      // two-bone reach; joints only bend the natural way
-      var dx = tx - hx, dy = ty - hy, d = Math.max(Math.abs(l1 - l2) + 1, Math.min(Math.hypot(dx, dy), l1 + l2 - 0.4)), an = Math.atan2(dy, dx);
-      var k = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))), ka = an + (fwd ? k : -k);
-      return [hx + Math.cos(ka) * l1, hy + Math.sin(ka) * l1, hx + Math.cos(an) * d, hy + Math.sin(an) * d];
-    }
-    var tmp = [0, 0], tmp2 = [0, 0];
-    function seg(b, x1, y1, x2, y2) { setB(b, x1, y1, Math.atan2(y2 - y1, x2 - x1), Math.hypot(x2 - x1, y2 - y1)); }
-    var BF = { hF: 0, hH: 0, arch: 0, jig: 0, br: 0, bear: [0, 0, 0, 0] };                                                // the torso's shape this frame
-    function Fy(x, y) {                                                                              // how far a point of the torso moves down (+) or up (-)
-      var u = Math.max(0, Math.min(1, (x - 84) / 115)), sm = u * u * (3 - 2 * u), mid = Math.sin(Math.PI * u);
-      var below = Math.max(0, Math.min(1, (y - 118) / 36)), chest = Math.max(0, 1 - Math.abs(x - 118) / 50);
-      return BF.hF * (1 - sm) + BF.hH * sm                                                           // shoulders and hips each ride their own legs, the back bends between them
-        + BF.arch * mid                                                                              // the back sags and lifts a little with the stride
-        + BF.jig * below * mid                                                                       // the belly swings and settles after the body
-        + BF.br * chest * (y - 112) / 40                                                             // the ribcage breathes
-        + Math.max(0, Math.min(1, (112 - y) / 22)) * -(                                               // over a leg carrying weight, its shoulder blade or hip bone rises above the back
-            3.4 * BF.bear[1] * bump(x, 90, 15) + 2.2 * BF.bear[3] * bump(x, 100, 15)
-          + 2.4 * BF.bear[0] * bump(x, 200.3, 15) + 1.6 * BF.bear[2] * bump(x, 207, 15));
-    }
-    function bump(x, c, r) { var d = (x - c) / r; return d * d < 1 ? (1 - d * d) * (1 - d * d) : 0; }
-    var feet = [0, 0, 0, 0].map(function () { return { x: 0, sx: 0, sw: false, lift: 0, h: 0 }; });
-    function legsSolve(amp, s) {
-      var reach = walk.reach;
-      for (var l = 0; l < 4; l++) {
-        var L = LEGS[l], B = legB[l], f = feet[l], p = (walk.phase + L.off) % 1, lift = 0;
-        xf(L.hind ? bP : bT, L.sock[0], L.sock[1], tmp); var hx = tmp[0], hy = tmp[1] + Fy(L.sock[0], L.sock[1]);
-        if (p < DUTY) {                                                                              // planted: stays put on the floor while the body moves over it
-          if (f.sw) { f.sw = false; if (L.near && f.lift > 0.3 && walk.spd > 0.15) { walk.tap = walk.tap || []; walk.tap.push(L.rx + f.x - 5); } }
-          f.x = Math.min(STR / 2 + 8, f.x + walk.adv);
-        } else {                                                                                     // lifted: swings forward to the next foothold
-          if (!f.sw) { f.sw = true; f.sx = f.x; }
-          var u = (p - DUTY) / (1 - DUTY), e = u * u * (3 - 2 * u), dist = Math.abs(reach - f.sx);
-          f.x = f.sx + (reach - f.sx) * e;
-          f.lift = Math.max(0, Math.min(1, (dist - 2) / 22));                                       // a short step barely lifts the paw
-          lift = L.lift * f.lift * Math.sin(Math.PI * Math.pow(u, 0.75));
-          f.u = u; f.fold = f.lift * Math.sin(Math.PI * Math.min(1, u / 0.8));
-        }
-        if (!f.sw) { f.u = 0; f.fold = 0; }
-        f.h = lift;
-        var ln = lift / L.lift, px = L.rx + f.x, py = GY - 3 - lift, J;
-        var fo = f.fold || 0, fu = f.u || 0;
-        if (L.hind) {                                                                                // hip, stifle (forward), hock (back), heel, toes
-          var hdx = 6 - 14 * f.lift * Math.sin(Math.PI * fu) * (1 - fu) * (f.sw ? 1 : 0);   // the hock leads early in the swing, the paw reaches ahead late
-          var k = two(hx, hy, px + hdx, py - 26 + 2 * ln, L.l1, L.l2, 1);
-          var ta2 = -1.0 * fo, ca = Math.cos(ta2), sa = Math.sin(ta2);                              // toes hang loose while the paw is in the air
-          J = [hx, hy, k[0], k[1], k[2], k[3], px, py - 1, px + (-5.5 * ca - 1.5 * sa), Math.min(GY - 1, py + (-5.5 * sa + 1.5 * ca))];   // the foot is short: toes, not a flat slab
-        } else {                                                                                     // shoulder, elbow (back), wrist, paw pad, toes
-          var fa = -1.15 * fo, cf = Math.cos(fa), sf = Math.sin(fa);                                 // the paw folds back at the wrist as it lifts
-          var v1x = -2 * cf - 8 * sf, v1y = -2 * sf + 8 * cf, v2x = -4.5 * cf - 1.5 * sf, v2y = -4.5 * sf + 1.5 * cf;
-          var low = Math.max(v1y, v1y + v2y);
-          var e2 = two(hx, hy, px + 2 - 4 * fo, py - low + 2, L.l1, L.l2, 0);   // toes rest on the floor
-          var pcx = e2[2] + v1x, pcy = e2[3] + v1y;
-          J = [hx, hy, e2[0], e2[1], e2[2], e2[3], pcx, pcy, pcx + v2x, Math.min(GY - 1, pcy + v2y)];
-        }
-        legJ[l] = J;
-        for (var q = 0; q < 4; q++) seg(B[q], J[q * 2], J[q * 2 + 1], J[q * 2 + 2], J[q * 2 + 3]);
-      }
-    }
-    function feetSettled() { for (var l = 0; l < 4; l++) if (Math.abs(feet[l].x - walk.reach) > 3 || feet[l].h > 0.3) return false; return true; }   // all four paws down and square
-    function tailSolve(dt, t, s, amp) {                                                              // a damped spring chain: each bone chases its rest shape and lags its parent
-      xf(bP, T00[0], T00[1], tmp); var bx = tmp[0], by = tmp[1] + Fy(T00[0], T00[1]), parent = bP.a;
-      var flick = Math.max(0, 1 - (performance.now() - flickAt) / 700), fl = Math.sin((performance.now() - flickAt) / 700 * Math.PI * 3) * flick;
-      tailJ = [bx, by];
-      var go = amp * walk.spd;
-      for (var i = 0; i < TN; i++) {
-        var u = i / (TN - 1);
-        var wave = (0.04 + 0.09 * u) * Math.sin(t * 1.9 - i * 0.62) * (1 - 0.2 * go) + (0.02 + 0.05 * u) * Math.sin(walk.phase * Math.PI * 2 - i * 0.5) * go              // a lazy swish that travels from the base to the tip
-          + (i === 0 ? 0.15 * Math.sin(t * 0.41) + 0.07 * Math.sin(t * 0.97 + 1.3) : 0)             // the whole tail drifts higher and lower
-          + (i === 0 ? 0.08 * Math.sin(walk.phase * Math.PI * 4 + 1) * go : 0)                      // and bounces a little with each step
-          + (i >= 6 ? 0.09 * Math.sin(t * 0.63 + 2) : 0)                                            // the tip curls and uncurls
-          + (i > 5 ? fl * 0.14 : 0);
-        var target = parent + lerp(TAIL_UP[i], TAIL_SIT[i], s) + wave;
-        var kk = 120 - 70 * u, cc = Math.sqrt(kk) * 1.5;                                            // softer toward the tip, so it lags and overshoots a little
-        if (!dt) { ta[i] = target; tv[i] = 0; }
-        else {
-          tv[i] += (wrapA(target - ta[i]) * kk - tv[i] * cc) * dt; ta[i] += tv[i] * dt;
-          var rel = wrapA(ta[i] - parent), lim = 0.42;                                                // a tail bends smoothly: no joint folds sharply on its neighbour
-          if (i && Math.abs(rel) > lim) { ta[i] = parent + Math.sign(rel) * lim; tv[i] *= 0.5; }
-        }
-        parent = ta[i];
-        var ex = bx + Math.cos(ta[i]) * TL, ey = Math.min(GY - 5, by + Math.sin(ta[i]) * TL);     // rests on the floor, never through it
-        seg(tailB[i], bx, by, ex, ey); bx = ex; by = ey; tailJ.push(bx, by);
-      }
-    }
-
-    var bodyShape, neckShape, headShapes;
-    function buildShapes() {
-      function ell(x, y, rx, ry) { var p = new Path2D(); p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); return p; }
-      bodyShape = new Path2D("M 54 78 C 64 80 76 78 92 79 C 107.8 80 121.2 92 139.7 93 C 158.2 94 175.1 84 190.2 83 C 207 83 219.6 96 219.6 113 C 220.5 130 215.4 145 207 153 C 200.3 158 193.6 158 188.5 153 C 180.1 146 170 143 158.2 144 C 144.8 146 133 155 119.5 161 C 106.1 166 92 164 80 156 C 66 147 58 133 57 118 C 55 104 52 92 54 78 Z");   // deep chest, tucked waist, round haunch
-      neckShape = new Path2D("M40 76 C54 72 66 78 72 92 C76 106 72 120 62 126 L42 120 Z");
-      headShapes = [ell(33, 93, 29, 22), ell(13, 103, 13, 10), new Path2D("M20 82 Q25 66 30 61 Q35 68 40 78 Z"), new Path2D("M42 78 Q47 64 51 59 Q57 67 60 82 Z")];
-    }
-    function crAt(J, s, out) {                                                                     // a point and direction on the smooth curve through a joint chain
-      var n = J.length / 2 - 1; s = Math.max(0, Math.min(n, s));
-      var i = Math.min(n - 1, Math.floor(s)), u = s - i, i0 = Math.max(0, i - 1), i3 = Math.min(n, i + 2);
-      for (var k = 0; k < 2; k++) {
-        var p0 = J[i0 * 2 + k], p1 = J[i * 2 + k], p2 = J[(i + 1) * 2 + k], p3 = J[i3 * 2 + k];
-        var a = -p0 + 3 * p1 - 3 * p2 + p3, b = 2 * p0 - 5 * p1 + 4 * p2 - p3, c = -p0 + p2;
-        out[k] = 0.5 * (2 * p1 + c * u + b * u * u + a * u * u * u); out[k + 2] = 0.5 * (c + 2 * b * u + 3 * a * u * u);
-      }
-      var l = Math.hypot(out[2], out[3]) || 1; out[2] /= l; out[3] /= l; return out;
-    }
-    function tailW(s) { var i = Math.min(TN - 1, Math.floor(s)), j = Math.min(TN - 1, i + 1), u = s - Math.floor(s); return (TW[i] + (TW[j] - TW[i]) * u) * (s > TN - 1.2 ? 1 - 0.4 * (s - TN + 1.2) / 1.2 : 1); }
-    var crT = [0, 0, 0, 0];
-    function tailFill(g, J) { for (var s = 0; s <= TN; s += 0.08) { crAt(J, s, crT); g.beginPath(); g.arc(crT[0], crT[1], tailW(s) / 2, 0, Math.PI * 2); g.fill(); } }
-    function strokeChain(g, J, Wd) { for (var q = 2; q < J.length; q += 2) { g.lineWidth = Wd[q / 2 - 1]; g.beginPath(); g.moveTo(J[q - 2], J[q - 1]); g.lineTo(J[q], J[q + 1]); g.stroke(); } }
-    function restPose() {
-      BN.forEach(function (b) { b.a0 = 0; b.s0x = b.s0y = 0; b.c = 1; b.s = 0; });
-      Q.px = Pv0[0]; Q.py = Pv0[1]; Q.aL = aL0; Q.fT = Q.pel = Q.nb = Q.hd = 0;
-      pose(Q); freeze(BODY);
-      var ph = walk.phase, fs = feet.map(function (f) { return f.x; }), rc = walk.reach, ad = walk.adv; walk.phase = 0; walk.reach = 0; walk.adv = 0; feet.forEach(function (f) { f.x = 0; f.sw = false; });
-      legsSolve(0, 0); walk.phase = ph; walk.reach = rc; walk.adv = ad; feet.forEach(function (f, i) { f.x = fs[i]; });
-      tailSolve(0, 0, 0, 0);
-      freeze(BN);
-    }
-
-    function buildCat(mobile) {
-      buildShapes(); restPose();
-      var S = 2, w = CW * S, h = GY * S;
-      function layer() { var c = document.createElement("canvas"); c.width = w; c.height = h; var g = c.getContext("2d"); g.scale(S, S); g.fillStyle = g.strokeStyle = "#fff"; g.lineCap = g.lineJoin = "round"; return g; }
-      var g = layer();                                                                               // one continuous silhouette: body, neck, head, near legs, tail
-      g.fill(bodyShape); g.fill(neckShape); headShapes.forEach(function (p) { g.fill(p); });
-      strokeChain(g, legJ[0], LEGS[0].w.slice(1).map(function (v, i) { return (LEGS[0].w[i] + v) / 2; }));
-      strokeChain(g, legJ[1], LEGS[1].w.slice(1).map(function (v, i) { return (LEGS[1].w[i] + v) / 2; }));
-      tailFill(g, tailJ);
-      var fg = layer();                                                                              // the far legs, seen behind the body
-      strokeChain(fg, legJ[2], LEGS[2].w.slice(1).map(function (v, i) { return (LEGS[2].w[i] + v) / 2; }));
-      strokeChain(fg, legJ[3], LEGS[3].w.slice(1).map(function (v, i) { return (LEGS[3].w[i] + v) / 2; }));
-      var bg = layer(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.filter = "blur(9px)"; bg.drawImage(g.canvas, 0, 0);
-      // (face and muscle lines are laid down as evenly spaced dots below)
-      var M = g.getImageData(0, 0, w, h).data, B = bg.getImageData(0, 0, w, h).data, FG = fg.getImageData(0, 0, w, h).data;
-      var nearSet = BODY.concat(legB[0], legB[1], tailB), farSet = legB[2].concat(legB[3]);
-      var tailRest = []; for (var ts = 0; ts <= TN + 1e-6; ts += 0.02) { crAt(tailJ, ts, crT); tailRest.push(crT[0], crT[1], crT[2], crT[3]); }
-      function segD(b, x, y) {                                                                       // distance to a bone, in units of its thickness
-        var ex = b.s0x + Math.cos(b.a0) * b.len, ey = b.s0y + Math.sin(b.a0) * b.len, dx = ex - b.s0x, dy = ey - b.s0y, l2 = dx * dx + dy * dy || 1;
-        var u = Math.max(0, Math.min(1, ((x - b.s0x) * dx + (y - b.s0y) * dy) / l2));
-        return Math.hypot(x - (b.s0x + dx * u), y - (b.s0y + dy * u)) / b.r;
-      }
-      var hit = document.createElement("canvas").getContext("2d");
-      hit.lineWidth = 6;
-      function inside(paths, x, y) { for (var i = 0; i < paths.length; i++) if (hit.isPointInPath(paths[i], x, y) || hit.isPointInStroke(paths[i], x, y)) return true; return false; }   // edge dots count as inside
-      var bottom = []; for (var bx2 = 0; bx2 <= CW; bx2++) { bottom[bx2] = 0; for (var by2 = GY; by2 > 60; by2--) if (hit.isPointInPath(bodyShape, bx2, by2)) { bottom[bx2] = by2; break; } }
-      function legWeight(L, y, x) {                                                                  // reaches full weight exactly at the belly line, where the leg's own dots begin
-        var bt = bottom[Math.max(0, Math.min(CW, Math.round(x)))] || (L.hind ? 154 : 161);
-        return Math.max(0, Math.min(1, (y - L.sock[1]) / Math.max(8, bt - L.sock[1])));
-      }
-      function bind(c, set) {                                                                        // nearest one or two bones; blended across joints
-        var iH = BN.indexOf(bH), iN = BN.indexOf(bN);
-        if (c.k === 3 || c.k === 1 || inside(headShapes, c.hx, c.hy)) { c.b1 = c.b2 = iH; c.w = 1; return; }
-        if (set !== farSet && inside([neckShape], c.hx, c.hy) && !inside([bodyShape], c.hx, c.hy)) { c.b1 = iN; c.b2 = iH; c.w = Math.max(0.35, Math.min(1, (c.hx - 40) / 30)); return; }
-        if (set !== farSet && inside([bodyShape, neckShape], c.hx, c.hy)) {
-          var sp = [bP, bL, bT, bN], j1 = 0, dj = 1e9;
-          for (var k = 0; k < sp.length; k++) { var dk = segD(sp[k], c.hx, c.hy); if (dk < dj) { dj = dk; j1 = k; } }
-          c.b1 = BN.indexOf(sp[j1]); c.b2 = c.b1; c.w = 1; c.body = sp[j1] !== bN;
-          for (var l = 0; l < 2; l++) {
-            var Ls = LEGS[l], dsx = c.hx - Ls.sock[0], dsy = c.hy - Ls.sock[1], dd = Math.hypot(dsx, dsy);
-            if (dsy < 0 && dd < 30) { c.b2 = BN.indexOf(legB[l][0]); c.w = 1 - 0.32 * (1 - dd / 30); }   // the shoulder blade or hip bone swings with its leg
-          }
-          for (var l = 0; l < 2; l++) {                                                              // the thigh and shoulder muscle: follows the leg more the lower it is
-            var L = LEGS[l], core = L.hind && c.hx < L.sock[0] ? 0.95 : 0.55, hz = 1 - Math.max(0, Math.abs(c.hx - L.sock[0]) - L.w[0] * core) / (L.w[0] * 0.6);   // full weight over the leg's width, fading beyond it
-            var wt = legWeight(L, c.hy, c.hx) * Math.max(0, Math.min(1, hz));
-            if (wt > 0) {                                                                            // blended across the elbow or knee exactly as the leg below it is
-              var la = legB[l][0], lb = legB[l][1], da = segD(la, c.hx, c.hy), db = segD(lb, c.hx, c.hy);
-              if (db < da) { var tb = la; la = lb; lb = tb; var td = da; da = db; db = td; }
-              c.b2 = BN.indexOf(la); c.b3 = BN.indexOf(lb); c.lw = db - da < 0.6 ? 0.5 + 0.5 * (db - da) / 0.6 : 1; c.w = 1 - wt;
-            }
-          }
-          return;
-        } else if (set !== farSet) {
-          set = legB[0].concat(legB[1], tailB, [bH]);
-          var bt = 1e9, bl = 1e9, ti = -1;
-          for (var k2 = 0; k2 < set.length; k2++) { var dk2 = segD(set[k2], c.hx, c.hy); if (tailB.indexOf(set[k2]) >= 0) { if (dk2 < bt) bt = dk2; } else if (dk2 < bl) bl = dk2; }
-          if (bt < bl) {                                                                             // nearest the tail: ride the smooth curve, not a single bone
-            var bd = 1e9; for (var q2 = 0; q2 < tailRest.length; q2 += 4) { var dq = Math.hypot(c.hx - tailRest[q2], c.hy - tailRest[q2 + 1]); if (dq < bd) { bd = dq; ti = q2; } }
-            c.tl = 1; c.ts = ti / 4 * 0.02; c.tn = (c.hx - tailRest[ti]) * -tailRest[ti + 3] + (c.hy - tailRest[ti + 1]) * tailRest[ti + 2]; c.ta = (c.hx - tailRest[ti]) * tailRest[ti + 2] + (c.hy - tailRest[ti + 1]) * tailRest[ti + 3];
-            c.b1 = c.b2 = BN.indexOf(tailB[Math.min(TN - 1, Math.floor(c.ts))]); c.w = 1; return;
-          }
-        }
-        var d1 = 1e9, d2 = 1e9, i1 = 0, i2 = 0;
-        for (var i = 0; i < set.length; i++) { var d = segD(set[i], c.hx, c.hy); if (d < d1) { d2 = d1; i2 = i1; d1 = d; i1 = i; } else if (d < d2) { d2 = d; i2 = i; } }
-        if (set.length < 2) { i2 = i1; }
-        var lb = set[i1], chain = null; for (var l3 = 0; l3 < 4; l3++) if (legB[l3].indexOf(lb) >= 0) chain = legB[l3];
-        if (chain) {                                                                                 // a leg blends only with the next bone along it, by distance from that joint
-          var rd = 1e9; chain.forEach(function (cb) { var dd3 = segD(cb, c.hx, c.hy) * cb.r; if (dd3 < rd) { rd = dd3; lb = cb; } });   // nearest along the leg by true distance
-          var k3 = chain.indexOf(lb), cx3 = Math.cos(lb.a0), cy3 = Math.sin(lb.a0), u3 = ((c.hx - lb.s0x) * cx3 + (c.hy - lb.s0y) * cy3) / lb.len;
-          var nb = u3 < 0.5 ? chain[k3 - 1] : chain[k3 + 1], dj3 = Math.max(0, u3 < 0.5 ? u3 : 1 - u3) * lb.len;
-          c.b1 = BN.indexOf(lb); c.b2 = nb ? BN.indexOf(nb) : c.b1; c.w = nb ? Math.max(0.5, Math.min(1, 0.5 + (segD(nb, c.hx, c.hy) * nb.r - rd) / 12)) : 1; return;   // weight shifts smoothly across the joint
-        }
-        c.b1 = BN.indexOf(set[i1]); c.b2 = BN.indexOf(set[i2]); c.w = d2 - d1 < 0.6 ? 0.5 + 0.5 * (d2 - d1) / 0.6 : 1;
-      }
-      function add(x, y, b, k, set) {
-        var c = { hx: x, hy: y, b: b, k: k, x: -1, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, tw: Math.random() * 6.28, ear: (y < 80 && x > 41 && x < 62) ? 1 : 0, far: set === farSet ? 1 : 0 };
-        bind(c, set); cat.push(c);
-      }
-      function grid(data, y0, y1, n, wt) {                                                         // jittered grid: even spacing, no clumps or holes
-        var area = 0, x, y, i, cand = [], sum = 0;
-        for (y = y0 * S | 0; y < y1 * S; y++) for (x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= 128) area++;
-        var sp = Math.sqrt(area / (S * S) / (n * 1.6));
-        for (var gy = y0; gy < y1; gy += sp) for (var gx = 0; gx < CW; gx += sp) {
-          x = gx + sp * (0.5 + (Math.random() - 0.5) * 0.7); y = gy + sp * (0.5 + (Math.random() - 0.5) * 0.7);
-          if (y >= y1) continue; i = ((y * S | 0) * w + (x * S | 0)) * 4; if (data[i + 3] < 128) continue;
-          var p = wt(x, y, i); if (p > 0) { cand.push(x, y, p); sum += p; }
-        }
-        var out = [], k = n / (sum || 1);
-        for (var j = 0; j < cand.length; j += 3) if (Math.random() < cand[j + 2] * k) out.push(cand[j], cand[j + 1]);
-        return out;
-      }
-      function rim(i) { return Math.min(1, (1 - B[i + 3] / 255) * 2.3); }
-      cat = [];
-      var N = mobile ? 2350 : 3000;
-      var P = grid(M, 0, GY, N, function (x, y, i) { var e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)); return 0.8 + 0.12 * e + 0.08 * top; });   // near-uniform density
-      for (var pi = 0; pi < P.length; pi += 2) {
-        var x = P[pi], y = P[pi + 1], i = ((y * S | 0) * w + (x * S | 0)) * 4, e = rim(i), top = Math.max(0, Math.min(1, (140 - y) / 50)), low = Math.max(0, Math.min(1, (y - 140) / 22));
-        add(x, y, Math.max(0.35, Math.min(0.85, 0.5 + 0.22 * e + 0.12 * top - 0.1 * low * (1 - e))), 0, nearSet);   // soft, even light   // lit from above, rim-lit, the underside in shadow
-      }
-      var cell = {}, gap = mobile ? 1.8 : 1.6;                                                       // the outline: edge pixels thinned to an even spacing
-      for (var ey = 2; ey < h - 2; ey += 1) for (var ex = 2; ex < w - 2; ex += 1) {
-        var ei = (ey * w + ex) * 4; if (M[ei + 3] < 128) continue;
-        if (M[ei - 8 + 3] >= 128 && M[ei + 8 + 3] >= 128 && M[ei - w * 8 + 3] >= 128 && M[ei + w * 8 + 3] >= 128) continue;
-        var X = ex / S, Y = ey / S, gx = Math.floor(X / gap), gy = Math.floor(Y / gap), ok = true;
-        for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1 && ok; dx++) { var q = cell[(gx + dx) + "," + (gy + dy)]; if (q && Math.hypot(q[0] - X, q[1] - Y) < gap) ok = false; }
-        if (ok) { cell[gx + "," + gy] = [X, Y]; add(X + (Math.random() - 0.5) * 1.1, Y + (Math.random() - 0.5) * 1.1, 0.55, 0, nearSet); }   // a slightly soft, furry edge
-      }
-      function curve(c, b, k) {                                                                      // evenly spaced dots along a quadratic curve
-        var L = Math.hypot(c[2] - c[0], c[3] - c[1]) + Math.hypot(c[4] - c[2], c[5] - c[3]), n = Math.max(2, Math.round(L / 1.15));
-        for (var j = 0; j <= n; j++) { var u = j / n, v = 1 - u; add(v * v * c[0] + 2 * u * v * c[2] + u * u * c[4], v * v * c[1] + 2 * u * v * c[3] + u * u * c[5], b, k, nearSet); }
-      }
-      [[16, 90, 22, 86, 28, 89, 0.55], [16, 90, 22, 92.5, 28, 89, 0.4],                            // eye: upper and lower lid
-       [1.5, 98.5, 4.5, 97.8, 7.5, 98.5, 0.7], [1.5, 98.5, 3, 100.5, 4.5, 102, 0.7], [7.5, 98.5, 6, 100.5, 4.5, 102, 0.7],   // nose
-       [4.5, 102, 4.8, 104, 5.5, 106, 0.75], [5.5, 106, 9, 109.5, 14, 108, 0.7], [5.5, 106, 3.5, 108, 2, 107.5, 0.6],   // mouth
-       [6, 111, 24, 118, 44, 112, 0.5], [14, 86, 22, 81, 31, 85, 0.55],                               // jaw and brow
-       [20, 82, 24, 70, 30, 61, 0.85], [30, 61, 36, 69, 40, 78, 0.85], [25, 78, 27, 70, 30, 66, 0.55], // near ear, and its inner fold
-       [42, 78, 46, 66, 51, 59, 0.7], [51, 59, 56, 67, 60, 81, 0.7], [47, 76, 49, 69, 51, 65, 0.45]    // far ear
-      ].forEach(function (c) { curve(c, c[6], 1); });
-      var fb = layer(); fb.setTransform(1, 0, 0, 1, 0, 0); fb.filter = "blur(5px)"; fb.drawImage(fg.canvas, 0, 0); var FB = fb.getImageData(0, 0, w, h).data;
-      function frim(i) { return Math.min(1, (1 - FB[i + 3] / 255) * 2.6); }
-      var PF = grid(FG, 95, GY, mobile ? 520 : 640, function (x, y, i) { var e = frim(i); return 0.45 + 0.9 * e * e; });
-      for (pi = 0; pi < PF.length; pi += 2) { var fi = ((PF[pi + 1] * S | 0) * w + (PF[pi] * S | 0)) * 4; add(PF[pi], PF[pi + 1], 0.2 + 0.38 * frim(fi), 0, farSet); }   // in shadow, but rim-lit so its shape reads
-      var lg = layer(); strokeChain(lg, legJ[0], LEGS[0].w.slice(1)); strokeChain(lg, legJ[1], LEGS[1].w.slice(1));
-      var LG = lg.getImageData(0, 0, w, h).data;
-      var PL = grid(LG, 140, GY, mobile ? 320 : 420, function (x, y) { return inside([bodyShape], x, y) ? 0 : 1; });
-      for (pi = 0; pi < PL.length; pi += 2) add(PL[pi], PL[pi + 1], 0.5 + Math.random() * 0.3, 0, nearSet);
-      catEye = cat.length;
-      for (var qq = 0; qq < 6; qq++) { var a = Math.random() * 6.28, rr = Math.random() * 1.6; add(22 + Math.cos(a) * rr * 1.3, 89.6 + Math.sin(a) * rr * 0.5, 0.6, 3, nearSet); }   // the eye: small and quiet
-      add(4, 100, 1, 1, nearSet); add(5, 102, 1, 1, nearSet); add(6, 101, 1, 1, nearSet);           // the nose
-      for (var wk = 0; wk < 3; wk++) for (var s2 = 0; s2 < 12; s2++) add(10 - s2 * 2.6, 106 + wk * 2.6 + s2 * (wk - 1) * 0.6, 0.45 - s2 * 0.03, 1, nearSet);   // whiskers
-      cat.sort(function (a, b) { return a.far - b.far; }).reverse();                                // far legs drawn first, behind
-      for (var ci = 0; ci < cat.length; ci++) if (cat[ci].k === 3) { catEye = ci; break; }
-      catFar = 0; for (ci = 0; ci < cat.length; ci++) if (cat[ci].far) catFar++;
-    }
-
-    // ---------- behaviour ----------
-    var walk = window.__catWalk = { x: 0, face: -1, mode: "stand", until: 0, goal: 0, spd: 0, amp: 0, phase: 0, sit: 0, sitTo: 0, sat: true, look: 0, lookAt: 0, hd: 0, stance: [1, 1, 1, 1], exit: false, reach: 0, adv: 0 };
-    var stopA = 0.6, stopB = 0.82, darkX = 0, fadeR = 1, lastNow = 0;
-    var catSpan = CW;
-    function halfW() { return catSpan * catPos.sc / 2 / W; }
-    function placeCat() {
-      var mobile = W < 700, footY = mobile ? H * 0.91 : H * 0.84;
-      catPos.z = CAM * F / Math.max(20, footY - HOR);
-      if (mobile) { cat = []; catFar = 0; catBox.a = 0; return; }                                      // the cat is a desktop-only scene
-      buildCat(mobile); catT0 = performance.now(); catLanded = false;
-      var x0 = 1e9, x1 = -1e9; cat.forEach(function (c) { if (c.hx < x0) x0 = c.hx; if (c.hx > x1) x1 = c.hx; });
-      CX = (x0 + x1) / 2; var span = catSpan = x1 - x0 + 24;                                                   // turns about its true middle; room for the tail's swing
-      catPos.sc = mobile ? Math.min((W - 40) / span, H * 0.42 / TOP) : Math.min(H * 0.38 / TOP, W * 0.32 / CW);   // the whole cat fits, with margins
-      stopA = mobile ? 0.45 : 0.62; stopB = mobile ? 0.55 : 0.82; darkX = mobile ? 0 : 0.44;       // on wide screens it fades into the dark before the text
-      var par = 0.24 * F / catPos.z, tr = 0;                                                         // walks only in the open floor right of the text, never off screen
-      document.querySelectorAll(".navcard, .pxbtns a, .where, .lede").forEach(function (el) { var rg = document.createRange(); rg.selectNodeContents(el); var r = el.matches(".navcard") ? el.getBoundingClientRect() : rg.getBoundingClientRect(); if (r.width && r.top < footY) tr = Math.max(tr, r.right); });   // the text itself, not its full-width box
-      for (var fit = 0; fit < 10; fit++) {
-        fadeR = 1 - halfW() - (32 + par) / W; darkX = (tr + 28 + par) / W + halfW();
-        if (fadeR - darkX >= 0.26) break; catPos.sc *= 0.93;
-      }
-      stopA = darkX; stopB = fadeR;
-      if (!walk.x) { walk.x = darkX - 0.01; walk.face = -1; walk.mode = "away"; walk.until = performance.now() + 1200; }
-    }
-    function stepWalk(now, dt) {
-      var w = walk, hw = halfW();
-      w.sit = w.sitTo > w.sit ? Math.min(w.sitTo, w.sit + dt / 1.1) : Math.max(w.sitTo, w.sit - dt / 0.9);   // sits down in 1.1 s, stands up in 0.9 s
-      if (still) { w.spd = w.amp = w.adv = 0; return; }
-      if (w.mode === "hold") { w.adv = 0; return; }                                                  // frozen, for checking poses
-      if (!window.__loaderDone) { w.until = now + 1200; w.adv = 0; return; }                                    // stays put until the page is showing
-      if (w.mode === "sit") {
-        w.sitTo = 1;
-        if (now > w.until) { w.sitTo = 0; w.mode = "rise"; }
-      } else if (w.mode === "rise") {
-        if (w.sit <= 0) { w.mode = "stand"; w.until = now + 500 + Math.random() * 700; }
-      } else if (w.mode === "stand") {                                                               // stand, look around
-        w.spd = Math.max(0, w.spd - dt * 2.2);
-        if (w.spd < 0.15) w.amp = Math.max(0, w.amp - dt * 2.4);
-        if (now > w.until && w.amp <= 0 && feetSettled()) {
-          { w.face = -1; w.goal = fadeR; w.exit = true; w.mode = "walk"; }                          // walks on to the right and fades away
-        }
-      } else if (w.mode === "away") {
-        if (now > w.until) { w.face = -1; w.x = darkX - 0.01; w.goal = fadeR; w.exit = true; w.mode = "walk"; w.amp = 1; w.spd = 1; }   // a new, unbroken pass from the left
-      } else {                                                                                       // walk: ease in, ease to a stop
-        var left = (w.goal - w.x) * -w.face * W, brake = 0.5 * V * catPos.sc;
-        var want = w.exit ? 1 : Math.max(0.14, Math.min(1, left / brake));
-        w.amp = Math.min(1, w.amp + dt * 4);
-        w.spd += (want - w.spd) * Math.min(1, dt * (want > w.spd ? 1.8 : 4));
-        if (left <= 0) {
-          if (w.exit) { w.mode = "away"; w.until = now + 700 + Math.random() * 700; w.spd = 0; }
-          else { w.mode = "stand"; w.sat = false; w.until = now + 1200 + Math.random() * 1600; }
-        }
-      }
-      w.x += -w.face * V * catPos.sc * w.spd * dt / W;
-      w.adv = V * w.spd * dt;                                                                        // how far the body moved over the planted paws
-      var moving = w.mode === "walk" || w.mode === "away";
-      w.reach += ((moving ? -STR / 2 : 0) - w.reach) * Math.min(1, dt * 4);
-      var settle = !moving && !feetSettled() ? 0.75 : 0;                                            // after stopping, it takes a last step or two to square up
-      w.phase = (w.phase + dt / T * Math.max(w.spd, settle)) % 1;
-      if (now > w.lookAt) { w.look = (Math.random() - 0.4) * 0.34; w.lookAt = now + 1500 + Math.random() * 2600; }   // idle: looks about
-      if (now > flickAt + 2500 && Math.random() < dt * (w.mode === "sit" ? 0.35 : 0.12)) flickAt = now;             // idle: the tail tip flicks
-    }
-
-    var tmpA = [0, 0], tmpB = [0, 0], tmpC = [0, 0];
-    var txtR = [], txtAt = -1e9;                                                                  // where the page's text and buttons sit: the cat passes behind them, dimmed
-    function textRects(now) {
-      if (now - txtAt < 300) return; txtAt = now; txtR = [];
-      var rg = document.createRange();                                                              // tight boxes around the words themselves, line by line
-      document.querySelectorAll(".greet, .name, .role, .lede, .where, .mailbtn, .navcard .nc-title, .navcard .nc-hint, .navcard .nc-idx").forEach(function (el) {
-        rg.selectNodeContents(el); var rs = el.classList.contains("mailbtn") ? [el.getBoundingClientRect()] : rg.getClientRects();
-        for (var i = 0; i < rs.length; i++) { var r = rs[i]; if (r.width && r.bottom > 0 && r.top < H) txtR.push(r.left, r.top, r.right, r.bottom); }
-      });
-    }
-    function behindText(x, y) {
-      var k = 1;
-      for (var i = 0; i < txtR.length; i += 4) {
-        var dx = Math.max(txtR[i] - x, 0, x - txtR[i + 2]), dy = Math.max(txtR[i + 1] - y, 0, y - txtR[i + 3]), d = Math.max(dx, dy);
-        if (d < 14) k = Math.min(k, 0.14 + 0.86 * d / 14);
-      }
-      return k;
-    }
-    var catBox = { x: 0, y: 0, rx: 1, ry: 1, a: 0 };
-    var catL = document.createElement("canvas"), catR = document.createElement("canvas"), catLg = catL.getContext("2d"), catRg = catR.getContext("2d");
-    var eyeP = new Path2D("M16.5 90 Q22 85.6 27.5 89 Q22 93.2 16.5 90 Z");
-    var earIn = [new Path2D("M23.5 80 Q26.5 70 30 64.5 Q33.5 70.5 36.5 79 Z"), new Path2D("M45.5 78.5 Q48.5 68.5 51 63.5 Q54.5 69.5 56.5 80 Z")];
-    function drawCat(now, t, camX, hor) {
-      if (W < 700 || !cat.length) return;
-      textRects(now);
-      var dt = Math.max(0, Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0)); lastNow = now;
-      stepWalk(now, dt);
-      var CA = window.__catAlpha == null ? 1 : window.__catAlpha; if (CA < 0.01) return;
-      catPos.wx = (walk.x * W - W / 2) * catPos.z / F;
-      var sc = catPos.sc, fv = walk.face, ox = W / 2 + (catPos.wx - camX * 0.3) * F / catPos.z, oy = hor + CAM * F / catPos.z;
-      if (ox + CW * sc < -40 || ox - CW * sc > W + 40) return;
-      catBox.a = 0;
-      if (darkX) { CA *= Math.max(0, Math.min(1, (walk.x - darkX) / 0.05)) * Math.max(0, Math.min(1, (fadeR - walk.x) / 0.05)); if (CA < 0.01) return; }   // fades in on the left, out on the right
-      catBox.x = ox; catBox.y = oy - 80 * sc; catBox.rx = 175 * sc; catBox.ry = 125 * sc; catBox.a = CA * Math.min(1, (now - catT0) / 1500);
-      var age = (now - catT0) / 1000;
-      if (!catLanded && age > 1.3) { catLanded = true; addRipple(ox, oy - 4, 1.2); }
-      if (now > blinkAt + 160 && Math.random() < 0.004) blinkAt = now;
-      if (now > twitchAt + 400 && Math.random() < 0.003) twitchAt = now;
-      var blink = now - blinkAt < 160, twitch = now - twitchAt < 400 ? Math.sin((now - twitchAt) / 400 * Math.PI * 3) * 0.16 : 0;
-
-      // pose: standing, walking and sitting blended; the walk adds a small double bob and a little spine flex
-      var s = walk.sit * walk.sit * (3 - 2 * walk.sit), amp = walk.amp * (1 - s), ph = walk.phase * Math.PI * 2;
-      // each end of the body vaults over its most upright supporting leg, so the shoulders and hips rise and fall in turn
-      function carry(a, b) { var d = 9; [a, b].forEach(function (l) { var f = feet[l]; if (!f.sw) d = Math.min(d, 70 - Math.sqrt(4900 - f.x * f.x)); }); return d > 8 ? 0 : d * 0.6; }
-      var k12 = Math.min(1, dt * 12);
-      walk.hH = (walk.hH || 0) + (carry(0, 2) - (walk.hH || 0)) * k12; walk.hF = (walk.hF || 0) + (carry(1, 3) - (walk.hF || 0)) * k12;
-      var go = amp * walk.spd, dts = Math.max(dt, 1e-3);
-      var acc = dt ? (walk.spd - (walk.pv || 0)) / dts : 0; walk.pv = walk.spd;                      // leans into speeding up, dips the chest when slowing
-      walk.lean = (walk.lean || 0) + (Math.max(-2.5, Math.min(2.5, -acc * 1.6)) - (walk.lean || 0)) * Math.min(1, dt * 5);
-      var mean = (walk.hF + walk.hH) / 2;                                                            // the belly hangs on a spring, so it lags and settles
-      walk.bv = (walk.bv || 0) + ((mean - (walk.by || 0)) * 140 - (walk.bv || 0) * 9) * dt; walk.by = (walk.by || 0) + walk.bv * dt;
-      BF.hF = walk.hF + walk.lean; BF.hH = walk.hH - walk.lean * 0.4;
-      BF.arch = 2.0 * Math.sin(ph * 2 + 0.8) * go;
-      for (var lb2 = 0; lb2 < 4; lb2++) { var fb = feet[lb2], tgt = fb.sw ? 0 : Math.max(0, 1 - Math.pow(fb.x / 30, 2)) * go; BF.bear[lb2] += (tgt - BF.bear[lb2]) * Math.min(1, dt * 10); }
-      BF.jig = Math.max(-3, Math.min(3, (walk.by - mean) * 2.2));
-      BF.br = still ? 0 : 1.1 * Math.sin(t * 2.0) * (1 - 0.6 * go);
-      Q.px = lerp(Pv0[0], SIT.px, s); Q.py = lerp(Pv0[1], SIT.py, s);
-      Q.aL = lerp(aL0, SIT.aL, s); Q.fT = lerp(0, SIT.fT, s);
-      Q.pel = lerp(0, SIT.pel, s); Q.nb = lerp(0, SIT.nb, s);
-      var headY = oy + (60 - GY) * sc, recent = now - ptr.t < 2500 && ptr.y > -999;                // the head balances itself: level, looking about or at the cursor
-      var want = recent ? Math.max(-0.2, Math.min(0.24, (headY - ptr.y) / H * 0.7)) : (walk.mode === "walk" ? 0 : walk.look);
-      walk.hd += (want + lerp(0, SIT.hd, s) - walk.hd) * Math.min(1, dt * 3);
-      Q.hd = still ? 0 : walk.hd;
-      pose(Q); var fN = Fy(84, 100); bN.y += fN; bH.y += fN;                                     // neck and head ride on the withers
-      legsSolve(amp, s); tailSolve(dt, t, s, amp);
-      if (walk.tap) { walk.tap.forEach(function (x) { addRipple(ox + (x - CX) * sc * fv, oy + 2, 0.32); }); walk.tap = null; }
-
-      // ---- a solid, softly lit cat drawn on the same bones: a dark coat, light from above, a faint green rim
-      var ga = Math.min(1, age / 1.2) * CA, half = catSpan * sc / 2 + 30 * sc;
-      var bx0 = Math.max(0, Math.floor(ox - half)), bx1 = Math.min(W, Math.ceil(ox + half)), by0 = Math.max(0, Math.floor(oy - (GY + 20) * sc)), by1 = Math.min(H, Math.ceil(oy + 14 * sc));
-      if (bx1 <= bx0 || by1 <= by0) return;
-      var bw = bx1 - bx0, bh = by1 - by0;
-      if (catL.width !== cv.width || catL.height !== cv.height) { catL.width = catR.width = cv.width; catL.height = catR.height = cv.height; }
-      function partFill(g, b, shapes) { g.save(); g.translate(b.x, b.y); g.rotate(b.a - b.a0); g.translate(-b.s0x, -b.s0y); shapes.forEach(function (p) { g.fill(p); }); g.restore(); }
-      function sil(g, far, dy) {                                                                     // the cat's shape, posed; dy shifts it down (model units)
-        g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(ox, oy + dy * sc); g.scale(sc * fv, sc); g.translate(-CX, -GY);
-        g.lineCap = g.lineJoin = "round";
-        if (far) { strokeChain(g, legJ[2], LEGS[2].w.slice(1)); strokeChain(g, legJ[3], LEGS[3].w.slice(1)); }
-        else {
-          g.save(); g.translate(0, (BF.hF + BF.hH) / 2); partFill(g, bL, [bodyShape]); g.restore();
-          partFill(g, bN, [neckShape]); partFill(g, bH, headShapes); tailFill(g, tailJ);
-          strokeChain(g, legJ[0], LEGS[0].w.slice(1)); strokeChain(g, legJ[1], LEGS[1].w.slice(1));
-        }
-        g.restore();
-      }
-      function clearBox(g) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(bx0 * dpr, by0 * dpr, bw * dpr, bh * dpr); }
-      function coat(far) {
-        var g = catLg; clearBox(g); g.fillStyle = g.strokeStyle = "#fff"; sil(g, far, 0);
-        g.globalCompositeOperation = "source-in"; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var gr = g.createLinearGradient(0, oy - 150 * sc, 0, oy);                                     // lit from above, the belly and legs in soft shadow
-        if (far) { gr.addColorStop(0, "#2a2f2b"); gr.addColorStop(1, "#0c0e0d"); }
-        else { gr.addColorStop(0, "#565d58"); gr.addColorStop(0.45, "#353b37"); gr.addColorStop(1, "#171a18"); }
-        g.fillStyle = gr; g.fillRect(bx0, by0, bw, bh);
-        var r = catRg; clearBox(r); r.fillStyle = r.strokeStyle = "#a6f2ae"; sil(r, far, 0);          // a thin rim of green light along the upper edges
-        r.globalCompositeOperation = "destination-out"; r.fillStyle = r.strokeStyle = "#000"; sil(r, far, 2.4);
-        g.globalCompositeOperation = "source-atop"; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = far ? 0.1 : 0.3;
-        g.drawImage(catR, bx0 * dpr, by0 * dpr, bw * dpr, bh * dpr, bx0 * dpr, by0 * dpr, bw * dpr, bh * dpr);
-        g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
-        ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = ga;
-        ctx.shadowColor = far ? "rgba(93, 214, 44, 0.06)" : "rgba(93, 214, 44, 0.2)"; ctx.shadowBlur = 18 * sc;   // soft ambient green around the fur
-        ctx.drawImage(catL, bx0 * dpr, by0 * dpr, bw * dpr, bh * dpr, bx0, by0, bw, bh); ctx.restore();
-      }
-      ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 0.55 * ga;          // a soft contact shadow on the floor
-      var sh = ctx.createRadialGradient(ox, oy, 0, ox, oy, catSpan * sc * 0.42);
-      sh.addColorStop(0, "rgba(0,0,0,1)"); sh.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.translate(ox, oy); ctx.scale(1, 0.07); ctx.translate(-ox, -oy); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(ox, oy, catSpan * sc * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      coat(true); coat(false);
-      // the face: small, natural features
-      ctx.save(); ctx.globalAlpha = ga; ctx.translate(ox, oy); ctx.scale(sc * fv, sc); ctx.translate(-CX, -GY);
-      ctx.translate(bH.x, bH.y); ctx.rotate(bH.a - bH.a0); ctx.translate(-bH.s0x, -bH.s0y);
-      ctx.fillStyle = "rgba(92, 70, 74, 0.55)"; ctx.fill(earIn[0]); ctx.fillStyle = "rgba(60, 46, 49, 0.45)"; ctx.fill(earIn[1]);
-      if (blink) { ctx.strokeStyle = "rgba(8, 10, 9, 0.9)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(16.5, 90); ctx.quadraticCurveTo(22, 91.4, 27.5, 89.2); ctx.stroke(); }
-      else {
-        ctx.fillStyle = "#0a0c0b"; ctx.fill(eyeP);
-        ctx.fillStyle = "rgba(150, 165, 98, 0.9)"; ctx.beginPath(); ctx.ellipse(22.4, 89.4, 2.5, 2.1, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#050605"; ctx.beginPath(); ctx.ellipse(22.4, 89.4, 0.75, 1.9, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(255, 255, 255, 0.55)"; ctx.beginPath(); ctx.arc(21.5, 88.6, 0.42, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.fillStyle = "#5c494d"; ctx.beginPath(); ctx.moveTo(2, 98.6); ctx.lineTo(7, 98.6); ctx.lineTo(4.5, 101.4); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = "rgba(10, 12, 11, 0.7)"; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(4.5, 101.4); ctx.lineTo(5, 104.3); ctx.quadraticCurveTo(8.5, 107.4, 12.5, 105.8); ctx.stroke();
-      ctx.strokeStyle = "rgba(225, 235, 225, 0.22)"; ctx.lineWidth = 0.35;
-      [[-14, 99.5], [-15, 104], [-13, 108.5]].forEach(function (e) { ctx.beginPath(); ctx.moveTo(9, 103.5); ctx.quadraticCurveTo((9 + e[0]) / 2, (103.5 + e[1]) / 2 - 1, e[0], e[1]); ctx.stroke(); });
-      ctx.restore();
-    }
-
     function frame(now) {
       raf = 0;
       var t = still ? 0 : now / 1000;
@@ -2424,13 +1924,11 @@ a, button { cursor: pointer; }
         var tw = 0.75 + 0.25 * Math.sin(t * 2 + p.tw);
         var lift = Math.max(0, h) * 2.2;                                 // crests glow brighter
         var a = Math.min(1, (0.24 + 0.82 * fog) * tw + lift);
-        if (catBox.a) { var qx = (sx - catBox.x) / catBox.rx, qy = (sy - catBox.y) / catBox.ry, q2 = qx * qx + qy * qy; if (q2 < 1) a *= 1 - catBox.a * 0.7 * (1 - q2); }   // the floor quiets around the cat
         var blur = z < 2.1 ? 2 : z < 2.9 ? 1 : 0;                         // only the nearest rows go soft
         var r = Math.max(1.3, F * 0.019 / z) * (1 + blur * 0.12);
-        ctx.globalAlpha = a * (blur ? 0.4 : 1);                         // near floor dots stay quiet so the cat leads
+        ctx.globalAlpha = a * (blur ? 0.4 : 1);                         // near floor dots stay quiet
         ctx.drawImage(SPR[blur], sx - r * 2, sy - r * 2, r * 4, r * 4);
       }
-      drawCat(now, t, camX, hor);
       // drifting motes in the air above the floor
       for (var m = 0; m < motes.length; m++) {
         var o = motes[m];
@@ -2449,7 +1947,7 @@ a, button { cursor: pointer; }
       if (document.hidden || document.documentElement.classList.contains("panel-open")) { setTimeout(loop, 400); return; }
       raf = requestAnimationFrame(frame);
     }
-    size(); placeCat(); addEventListener("resize", function () { size(); placeCat(); if (still) frame(performance.now()); });
+    size(); addEventListener("resize", function () { size(); if (still) frame(performance.now()); });
     if (still) frame(performance.now()); else loop();
   })();
 </script>
