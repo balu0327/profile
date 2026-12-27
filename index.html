@@ -1895,7 +1895,7 @@ a, button { cursor: pointer; }
     var tailB = []; for (var ti = 0; ti < TN; ti++) tailB.push(bone(TW[ti] / 2 + 2));
     var tailJ = [], ta = [], tv = [], flickAt = 0;
     // tail shapes, each bone relative to the one before: a question mark when up, wrapped round the paws when sitting
-    var TAIL_UP = [-1.03, -0.07, -0.07, -0.06, -0.05, -0.05, -0.2, -0.3, -0.32, -0.3];
+    var TAIL_UP = [-0.86, -0.09, -0.09, -0.08, -0.07, -0.06, -0.16, -0.26, -0.3, -0.28];   // leans back from the rump, curves up, tip hooks forward
     var TAIL_SIT = [1.27, 0.45, 0.45, 0.45, 0.42, 0.02, 0.0, 0.0, -0.18, -0.24];
 
     var SIT = { px: 214, py: 166, aL: aL0 + 0.68, fT: 0.05, pel: -0.3, nb: -0.18, hd: 0.04 };   // upright and compact
@@ -1930,17 +1930,25 @@ a, button { cursor: pointer; }
           var u = (p - DUTY) / (1 - DUTY), e = u * u * (3 - 2 * u), dist = Math.abs(reach - f.sx);
           f.x = f.sx + (reach - f.sx) * e;
           f.lift = Math.max(0, Math.min(1, (dist - 2) / 22));                                       // a short step barely lifts the paw
-          lift = L.lift * f.lift * Math.sin(Math.PI * Math.pow(u, 0.8));
+          lift = L.lift * f.lift * Math.sin(Math.PI * Math.pow(u, 0.75));
+          f.u = u; f.fold = f.lift * Math.sin(Math.PI * Math.min(1, u / 0.8));
         }
+        if (!f.sw) { f.u = 0; f.fold = 0; }
         f.h = lift;
         var ln = lift / L.lift, px = L.rx + f.x, py = GY - 3 - lift, J;
+        var fo = f.fold || 0, fu = f.u || 0;
         if (L.hind) {                                                                                // hip, stifle (forward), hock (back), heel, toes
-          var k = two(hx, hy, px + 8 - 9 * ln, py - 24 + 2 * ln, L.l1, L.l2, 1);
-          J = [hx, hy, k[0], k[1], k[2], k[3], px, py, px - 9 + 4 * ln, Math.min(GY - 1, py + 1 + 3 * ln)];
+          var hdx = 8 - 14 * f.lift * Math.sin(Math.PI * fu) * (1 - fu) * 1.6 * (f.sw ? 1 : 0);   // the hock leads early in the swing, the paw reaches ahead late
+          var k = two(hx, hy, px + hdx, py - 24 + 2 * ln, L.l1, L.l2, 1);
+          var ta2 = -1.0 * fo, ca = Math.cos(ta2), sa = Math.sin(ta2);                              // toes hang loose while the paw is in the air
+          J = [hx, hy, k[0], k[1], k[2], k[3], px, py, px + (-9 * ca - 1 * sa), Math.min(GY - 1, py + (-9 * sa + 1 * ca))];
         } else {                                                                                     // shoulder, elbow (back), wrist, paw pad, toes
-          var e2 = two(hx, hy, px + 2 - 7 * ln, py - 11 - 3 * ln, L.l1, L.l2, 0);
-          var pcx = e2[2] - 3 + 8 * ln, pcy = e2[3] + 8 - ln;
-          J = [hx, hy, e2[0], e2[1], e2[2], e2[3], pcx, pcy, pcx - 6 + 9 * ln, pcy + 2 + 3 * ln];
+          var fa = -1.35 * fo, cf = Math.cos(fa), sf = Math.sin(fa);                                 // the paw folds back at the wrist as it lifts
+          var v1x = -3 * cf - 8 * sf, v1y = -3 * sf + 8 * cf, v2x = -6 * cf - 2 * sf, v2y = -6 * sf + 2 * cf;
+          var low = Math.max(v1y, v1y + v2y);
+          var e2 = two(hx, hy, px + 2 - 4 * fo, py - low - 1, L.l1, L.l2, 0);
+          var pcx = e2[2] + v1x, pcy = e2[3] + v1y;
+          J = [hx, hy, e2[0], e2[1], e2[2], e2[3], pcx, pcy, pcx + v2x, Math.min(GY - 1, pcy + v2y)];
         }
         legJ[l] = J;
         for (var q = 0; q < 4; q++) seg(B[q], J[q * 2], J[q * 2 + 1], J[q * 2 + 2], J[q * 2 + 3]);
@@ -1951,12 +1959,18 @@ a, button { cursor: pointer; }
       xf(bP, T00[0], T00[1], tmp); var bx = tmp[0], by = tmp[1], parent = bP.a;
       var flick = Math.max(0, 1 - (performance.now() - flickAt) / 700), fl = Math.sin((performance.now() - flickAt) / 700 * Math.PI * 3) * flick;
       tailJ = [bx, by];
+      var go = amp * walk.spd;
       for (var i = 0; i < TN; i++) {
         var u = i / (TN - 1);
-        var wave = (0.015 + 0.035 * u) * Math.sin(t * 1.1 - i * 0.5) + 0.03 * u * Math.sin(walk.phase * Math.PI * 2 - i * 0.45) * amp + (i > 5 ? fl * 0.12 : 0);
+        var wave = (0.04 + 0.09 * u) * Math.sin(t * 1.9 - i * 0.62) * (1 - 0.2 * go) + (0.02 + 0.05 * u) * Math.sin(walk.phase * Math.PI * 2 - i * 0.5) * go              // a lazy swish that travels from the base to the tip
+          + (i === 0 ? 0.15 * Math.sin(t * 0.41) + 0.07 * Math.sin(t * 0.97 + 1.3) : 0)             // the whole tail drifts higher and lower
+          + (i === 0 ? 0.08 * Math.sin(walk.phase * Math.PI * 4 + 1) * go : 0)                      // and bounces a little with each step
+          + (i >= 6 ? 0.09 * Math.sin(t * 0.63 + 2) : 0)                                            // the tip curls and uncurls
+          + (i > 5 ? fl * 0.14 : 0);
         var target = parent + lerp(TAIL_UP[i], TAIL_SIT[i], s) + wave;
+        var kk = 120 - 80 * u, cc = Math.sqrt(kk) * 1.1;                                            // softer toward the tip, so it lags and overshoots
         if (!dt) { ta[i] = target; tv[i] = 0; }
-        else { tv[i] += (wrapA(target - ta[i]) * 70 - tv[i] * 11) * dt; ta[i] += tv[i] * dt; }
+        else { tv[i] += (wrapA(target - ta[i]) * kk - tv[i] * cc) * dt; ta[i] += tv[i] * dt; }
         parent = ta[i];
         var ex = bx + Math.cos(ta[i]) * TL, ey = Math.min(GY - 5, by + Math.sin(ta[i]) * TL);     // rests on the floor, never through it
         seg(tailB[i], bx, by, ex, ey); bx = ex; by = ey; tailJ.push(bx, by);
@@ -2131,9 +2145,12 @@ a, button { cursor: pointer; }
 
       // pose: standing, walking and sitting blended; the walk adds a small double bob and a little spine flex
       var s = walk.sit * walk.sit * (3 - 2 * walk.sit), amp = walk.amp * (1 - s), ph = walk.phase * Math.PI * 2;
-      var bob = -Math.cos(ph * 2) * 0.6 * amp * walk.spd;
-      Q.px = lerp(Pv0[0], SIT.px, s); Q.py = lerp(Pv0[1] + bob, SIT.py, s);
-      Q.aL = lerp(aL0, SIT.aL, s); Q.fT = lerp(0, SIT.fT, s);
+      // each end of the body vaults over its most upright supporting leg, so the shoulders and hips rise and fall in turn
+      function carry(a, b) { var d = 9; [a, b].forEach(function (l) { var f = feet[l]; if (!f.sw) d = Math.min(d, 70 - Math.sqrt(4900 - f.x * f.x)); }); return d > 8 ? 0 : d * 0.42; }
+      var k12 = Math.min(1, dt * 12);
+      walk.hH = (walk.hH || 0) + (carry(0, 2) - (walk.hH || 0)) * k12; walk.hF = (walk.hF || 0) + (carry(1, 3) - (walk.hF || 0)) * k12;
+      Q.px = lerp(Pv0[0], SIT.px, s); Q.py = lerp(Pv0[1] + walk.hH, SIT.py, s);
+      Q.aL = lerp(aL0 - (walk.hF - walk.hH) / 134, SIT.aL, s); Q.fT = lerp(0, SIT.fT, s);
       Q.pel = lerp(0, SIT.pel, s); Q.nb = lerp(0, SIT.nb, s);
       var headY = oy + (60 - GY) * sc, recent = now - ptr.t < 2500 && ptr.y > -999;                // the head balances itself: level, looking about or at the cursor
       var want = recent ? Math.max(-0.2, Math.min(0.24, (headY - ptr.y) / H * 0.7)) : (walk.mode === "walk" ? 0 : walk.look);
