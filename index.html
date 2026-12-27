@@ -406,6 +406,22 @@ dialog.lightbox[open] { animation: panel-in .35s cubic-bezier(.2,.8,.2,1); }
 .sec-line { flex: 1; height: 1px; align-self: center; min-width: 30px; transform-origin: left; background: linear-gradient(90deg, rgba(93, 214, 44, 0.7), transparent); }
 .sec .panel-body { overflow: visible; padding: 0; min-height: 0; }
 .sec-about { padding-bottom: 0; min-height: 45vh; }
+/* Who am I: three moments, each a photo with a short story */
+.about-lede { margin: 0 0 26px; max-width: 62ch; font-size: 1.05rem; line-height: 1.7; color: var(--ink); }
+.life { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.life-card { overflow: hidden; display: flex; flex-direction: column; }
+.life-card.wide { grid-column: 1 / -1; }
+.life-shot { margin: 0; aspect-ratio: 4 / 5; overflow: hidden; background: #050806; }
+.life-card.wide .life-shot { aspect-ratio: 16 / 9; }
+.life-shot img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s cubic-bezier(.2,.8,.2,1); }
+.life-card:hover .life-shot img { transform: scale(1.04); }
+.life-card.fx .life-shot img { clip-path: inset(0 0 100% 0); }
+.life-card.fx.in .life-shot img { clip-path: inset(0 0 0 0); transition: clip-path 1.1s cubic-bezier(.6,0,.2,1) .2s, transform .8s cubic-bezier(.2,.8,.2,1); }
+.life-body { padding: 18px 20px 22px; display: grid; gap: 8px; }
+.life-kind { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.life-body h3 { font-family: "Unbounded", var(--body); font-weight: 600; font-size: 1.2rem; letter-spacing: -0.02em; color: var(--bright); }
+.life-body p { margin: 0; line-height: 1.65; color: var(--ink); }
+@media (max-width: 700px) { .life { grid-template-columns: minmax(0, 1fr); } .life-shot { aspect-ratio: 4 / 4.4; } }
 .sec.panel-skills .panel-body { grid-template-columns: auto minmax(0, 580px); justify-content: center; gap: clamp(36px, 6vw, 96px); }
 .panel-skills .radar-box { width: min(500px, 40vw, 70vh); }
 .panel-skills .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
@@ -877,6 +893,33 @@ a, button { cursor: pointer; }
 <section class="sec sec-about" id="about" aria-labelledby="about-t">
   <header class="sec-head"><span class="sec-num">04</span><h2 class="sec-h" id="about-t">Who am I</h2><span class="sec-line" aria-hidden="true"></span></header>
   <div class="panel-body">
+    <p class="about-lede">Away from the code I&rsquo;m usually doing one of three things: making the case for an idea, playing music with friends, or walking uphill with everything I need on my back.</p>
+    <div class="life">
+      <article class="life-card glass fx">
+        <figure class="life-shot"><img src="img/about/pitch.webp" alt="Me presenting a slide on regional virtual food brands and their packaging to a panel" loading="lazy" decoding="async" width="900" height="1200"></figure>
+        <div class="life-body">
+          <div class="life-kind">On stage &middot; Pitching</div>
+          <h3 data-decode>Selling an idea</h3>
+          <p>Here I&rsquo;m presenting a business plan for a family of regional virtual food brands: a Gujarati thali, a Kolhapuri kitchen, Kerala&rsquo;s puttu with kadala curry and Bihar&rsquo;s litti chokha, cooked from standardised recipes and freeze-dried ingredients, in packaging designed to shape how the food feels before it&rsquo;s opened. I enjoy this part as much as the building: finding the real problem, shaping the story and standing up to defend it.</p>
+        </div>
+      </article>
+      <article class="life-card glass fx">
+        <figure class="life-shot"><img src="img/about/guitar.webp" alt="Me playing an acoustic guitar on a stool at an outdoor festive event" loading="lazy" decoding="async" width="900" height="1200"></figure>
+        <div class="life-body">
+          <div class="life-kind">Music &middot; Guitar</div>
+          <h3 data-decode>Playing it live</h3>
+          <p>Guitar is how I switch off. I play acoustic and love jamming live with friends, like this set under the marigold garlands. Keeping time with a band teaches the same thing a good team does: listen first, then play your part.</p>
+        </div>
+      </article>
+      <article class="life-card wide glass fx">
+        <figure class="life-shot"><img src="img/about/trek.webp" alt="Me with a trekking backpack, looking out at snow-capped mountain peaks" loading="lazy" decoding="async" width="1400" height="1050"></figure>
+        <div class="life-body">
+          <div class="life-kind">Outdoors &middot; Trekking</div>
+          <h3 data-decode>Into the mountains</h3>
+          <p>I trek whenever I can. Days on the trail with a full pack teach you to pace yourself, carry only what matters and keep going when the path gets steep, and the view from the top always repays the climb. I bring that patience back to every hard problem.</p>
+        </div>
+      </article>
+    </div>
   </div>
 </section>
 
@@ -1510,7 +1553,7 @@ a, button { cursor: pointer; }
       el.classList.add("in");
       el.querySelectorAll("[data-decode]").forEach(function (d) { setTimeout(function () { decode(d); }, 150); });
     }
-    document.querySelectorAll("#projects .fx").forEach(function (el) { io.observe(el); });
+    document.querySelectorAll("#projects .fx, #about .fx").forEach(function (el) { io.observe(el); });
     document.querySelectorAll(".sec-title [data-decode]").forEach(function (el) { io.observe(el); });
 
     // timeline line grows with the scroll
